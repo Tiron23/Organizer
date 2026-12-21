@@ -61,7 +61,8 @@ Regeln:
 - Titel kurz und natürlich auf Deutsch, ohne Datum, Uhrzeit oder Modulnamen, wenn diese schon in eigenen Feldern stehen.
 - priority: 1 bei "wichtig/dringend", 3 bei "irgendwann/unwichtig", sonst 2.
 - Felder, die nicht passen, auf null setzen (bei Aufgaben z. B. start_time). notes nur für zusätzliche Details.
-- Wenn nichts Eintragbares im Text steht, gib eine leere Liste zurück.`;
+- Erstelle immer mindestens einen Eintrag. Ist unklar, was gemeint ist, lege eine Aufgabe mit dem sinngemäßen Text als Titel an.
+  Nur wenn der Text leer oder völlig sinnlos ist (z. B. nur "ähm"), gib eine leere Liste zurück.`;
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });

@@ -70,21 +70,52 @@
 
     function close() { stopMic(); document.removeEventListener('keydown', onKey); bg.remove(); }
 
-    function stopMic() { if (rec) { try { rec.stop(); } catch (e) { /* egal */ } } }
+    // Spracherkennung am PC: hört durchgehend zu, auch bei Pausen, bis Tim auf „Fertig“ tippt.
+    // Danach steht der Text im Feld, kann korrigiert werden und wird erst mit „Eintragen“ gesendet.
+    let listening = false;
+    function stopMic() {
+      listening = false;
+      if (rec) { try { rec.stop(); } catch (e) { /* egal */ } }
+    }
+    function setMicUi(on) {
+      micBtn.textContent = on ? '⏹ Fertig' : '🎤 Sprechen';
+      micBtn.classList.toggle('rec', on);
+    }
     function toggleMic() {
-      if (rec) { stopMic(); return; }
-      rec = new Rec();
-      rec.lang = 'de-DE'; rec.interimResults = true; rec.continuous = false;
+      if (listening) { stopMic(); return; }
+      listening = true;
+      setMicUi(true);
+      status.className = 'ai-status';
+      status.textContent = 'Ich höre zu … Sprich in Ruhe, Pausen sind kein Problem. Tipp auf „Fertig“, wenn du alles gesagt hast.';
+      startRec();
+    }
+    function startRec() {
       const before = input.value.trim();
+      let finalTxt = '';
+      rec = new Rec();
+      rec.lang = 'de-DE'; rec.interimResults = true; rec.continuous = true;
       rec.onresult = ev => {
-        let txt = '';
-        for (let i = 0; i < ev.results.length; i++) txt += ev.results[i][0].transcript;
-        input.value = (before ? before + ' ' : '') + txt;
+        let interim = '';
+        for (let i = ev.resultIndex; i < ev.results.length; i++) {
+          const r = ev.results[i];
+          if (r.isFinal) finalTxt += (finalTxt ? ' ' : '') + r[0].transcript.trim();
+          else interim += r[0].transcript;
+        }
+        input.value = [before, finalTxt, interim.trim()].filter(Boolean).join(' ');
       };
-      rec.onerror = ev => { status.textContent = ev.error === 'not-allowed' ? 'Mikrofon nicht erlaubt. Bitte im Browser freigeben oder tippen.' : 'Spracherkennung: ' + ev.error; };
-      rec.onend = () => { rec = null; micBtn.textContent = '🎤 Sprechen'; micBtn.classList.remove('rec'); if (input.value.trim() && input.value.trim() !== before) run(); };
-      micBtn.textContent = '⏹ Stopp'; micBtn.classList.add('rec');
-      status.textContent = 'Ich höre zu …';
+      rec.onerror = ev => {
+        if (ev.error === 'no-speech' || ev.error === 'aborted') return; // Stille: einfach weiter zuhören
+        listening = false;
+        status.textContent = ev.error === 'not-allowed' ? 'Mikrofon nicht erlaubt. Bitte im Browser freigeben oder tippen.' : 'Spracherkennung: ' + ev.error;
+      };
+      rec.onend = () => {
+        rec = null;
+        input.value = [before, finalTxt].filter(Boolean).join(' ');
+        if (listening) { try { startRec(); return; } catch (e) { listening = false; } }
+        setMicUi(false);
+        status.textContent = input.value.trim() ? 'Prüf den Text kurz und tipp dann auf „✨ Eintragen“.' : '';
+        input.focus();
+      };
       rec.start();
     }
 
