@@ -1,0 +1,67 @@
+name: Android-APK bauen
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/build-apk.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Capacitor-Projekt anlegen
+        env:
+          OWNER: ${{ github.repository_owner }}
+          REPO: ${{ github.event.repository.name }}
+        run: |
+          OWNER_LC="${OWNER,,}"
+          mkdir -p www
+          cp index.html www/index.html
+          cat > capacitor.config.json <<JSON
+          {
+            "appId": "app.organizer.mobile",
+            "appName": "Organizer",
+            "webDir": "www",
+            "server": { "url": "https://${OWNER_LC}.github.io/${REPO}/" },
+            "android": { "adjustMarginsForEdgeToEdge": "force" }
+          }
+          JSON
+          npm init -y
+          npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
+          npx cap add android
+          npx cap sync android
+
+      - name: APK bauen
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: APK bereitstellen
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk Organizer.apk
+
+      - name: Als Release veröffentlichen
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-latest
+          name: Organizer für Android
+          body: Die aktuelle Android-App. Datei Organizer.apk herunterladen und installieren.
+          files: Organizer.apk
+          make_latest: true
