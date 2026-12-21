@@ -148,9 +148,28 @@
     try { if (t === 'auto') localStorage.removeItem('theme'); else localStorage.setItem('theme', t); } catch (e) { /* egal */ }
     if (t === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t;
     const meta = $('meta[name=theme-color]');
-    if (meta) meta.setAttribute('content', isDark() ? '#12131a' : '#4f46e5');
+    if (meta) meta.setAttribute('content', isDark() ? '#12131a' : '#f3f4f8');
+    syncSystemBars();
     const b = $('#themeBtn');
     if (b) { const x = THEMES.find(z => z[0] === t); b.replaceChildren(icon(x[1], 18)); b.title = 'Darstellung: ' + x[2]; }
+  }
+  // Android-App: Statusleiste oben und Navigationsleiste unten in der Farbe des Hintergrunds,
+  // Symbole darin hell oder dunkel. Braucht die Plugins EdgeToEdge und StatusBar (ab der neuen APK).
+  function syncSystemBars() {
+    const Cap = window.Capacitor;
+    if (!Cap || !Cap.isNativePlatform || !Cap.isNativePlatform() || !Cap.Plugins) return;
+    const has = n => (Cap.PluginHeaders || []).some(x => x.name === n);
+    const dark = isDark();
+    const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || (dark ? '#12131a' : '#f3f4f8');
+    try {
+      if (has('EdgeToEdge')) Cap.Plugins.EdgeToEdge.setBackgroundColor({ color: bg }).catch(() => {});
+      if (has('StatusBar')) Cap.Plugins.StatusBar.setStyle({ style: dark ? 'DARK' : 'LIGHT' }).catch(() => {});
+    } catch (e) { /* ältere App ohne diese Plugins */ }
+  }
+  if (window.matchMedia) {
+    const mq = matchMedia('(prefers-color-scheme: dark)');
+    const onSys = () => { if (getTheme() === 'auto') applyTheme('auto'); };
+    if (mq.addEventListener) mq.addEventListener('change', onSys); else if (mq.addListener) mq.addListener(onSys);
   }
   function cycleTheme() {
     const i = THEMES.findIndex(z => z[0] === getTheme());

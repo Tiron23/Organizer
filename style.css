@@ -468,3 +468,18 @@ main { padding-top: 28px; }
 .login-brand img { border-radius: 12px; }
 .seg button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 .mod-card { border-top-color: var(--c, var(--acc)); }
+
+/* Handy: untere Leiste in Hintergrundfarbe, damit sie mit der Android-Navigationsleiste verschmilzt */
+@media (max-width: 760px) {
+  .side { background: var(--bg); border-top: 1px solid var(--line); }
+  .nav-item { color: var(--mut); }
+  .nav-item:hover { background: transparent; color: var(--fg); }
+  .nav-item.active { background: var(--rail); color: #fff; }
+  .nav-item.active .ic { color: #a5b4fc; }
+}
+@media (max-width: 760px) {
+  :root[data-theme=dark] .nav-item.active { background: var(--rail-on); }
+}
+@media (max-width: 760px) and (prefers-color-scheme: dark) {
+  :root:not([data-theme=light]) .nav-item.active { background: var(--rail-on); }
+}

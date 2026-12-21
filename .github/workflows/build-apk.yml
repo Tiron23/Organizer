@@ -41,11 +41,13 @@ jobs:
             "appName": "Organizer",
             "webDir": "www",
             "server": { "url": "https://${OWNER_LC}.github.io/${REPO}/" },
-            "android": { "adjustMarginsForEdgeToEdge": "force" }
+            "plugins": { "EdgeToEdge": { "backgroundColor": "#f3f4f8" } }
           }
           JSON
           npm init -y
           npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
+          # Status- und Navigationsleiste in der Farbe der App (hell oder dunkel), siehe syncSystemBars() in app.js
+          npm install @capacitor/status-bar@7 @capawesome/capacitor-android-edge-to-edge-support@7
           npx cap add android
           # Standort für die Kachel „Unterwegs“ (Vorschlag der passenden Strecke, „Von hier“)
           sed -i 's#<uses-permission android:name="android.permission.INTERNET" />#&\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />#' android/app/src/main/AndroidManifest.xml
