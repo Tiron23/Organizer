@@ -45,15 +45,25 @@
     const A = window.OrganizerApp;
     if (!A) return;
     const { el, S } = A;
-    const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    // Spracherkennung: in der Android-App über das native Plugin (fragt nach Mikrofon-Erlaubnis),
+    // im Browser über die Web Speech API. Beide hören durchgehend zu, auch bei Pausen,
+    // bis Tim auf „Fertig“ tippt. Danach steht der Text im Feld und wird erst mit „Eintragen“ gesendet.
+    const Cap = window.Capacitor;
+    const inApp = !!(Cap && Cap.isNativePlatform && Cap.isNativePlatform());
+    const hasNative = inApp && (Cap.PluginHeaders || []).some(p => p.name === 'SpeechRecognition');
+    const Rec = inApp ? null : (window.SpeechRecognition || window.webkitSpeechRecognition);
+    const canSpeak = hasNative || !!Rec;
+    const touch = window.matchMedia && matchMedia('(pointer: coarse)').matches;
     let rec = null;
 
     const input = el('textarea', { rows: 3, class: 'ai-input', placeholder: 'z. B. „Morgen 14 Uhr Zahnarzt und bis Freitag Übungsblatt Mathe abgeben“', 'aria-label': 'Was soll eingetragen werden?' });
     const status = el('p', { class: 'ai-status' });
     const list = el('div', { class: 'ai-list' });
     const goBtn = el('button', { class: 'btn', type: 'submit' }, '✨ Eintragen');
-    const micBtn = Rec ? el('button', { class: 'btn sec ai-mic', type: 'button', onclick: toggleMic, 'aria-label': 'Sprechen' }, '🎤 Sprechen') : null;
-    const hint = Rec ? null : el('p', { class: 'ai-hint' }, 'Tipp zum Sprechen auf das Mikrofon deiner Tastatur.');
+    const micBtn = canSpeak ? el('button', { class: 'btn sec ai-mic', type: 'button', onclick: toggleMic, 'aria-label': 'Sprechen' }, '🎤 Sprechen') : null;
+    const hint = canSpeak ? null : el('p', { class: 'ai-hint' }, inApp
+      ? 'Für den Sprechen-Knopf brauchst du die neue Version der App. Bis dahin: ins Feld tippen und das Mikrofon der Tastatur nutzen.'
+      : 'Tipp zum Sprechen auf das Mikrofon deiner Tastatur.');
     const form = el('form', { onsubmit: e => { e.preventDefault(); run(); } },
       input, hint,
       el('div', { class: 'modal-actions' }, goBtn, micBtn, el('span', { class: 'spacer' }), el('button', { class: 'ghost', type: 'button', onclick: close }, 'Schließen')),
@@ -66,42 +76,80 @@
     };
     document.addEventListener('keydown', onKey);
     document.body.append(bg);
-    setTimeout(() => input.focus(), 30);
+    // Am Handy nicht automatisch ins Feld springen, sonst klappt die Tastatur hoch.
+    if (!touch) setTimeout(() => input.focus(), 30);
 
     function close() { stopMic(); document.removeEventListener('keydown', onKey); bg.remove(); }
 
-    // Spracherkennung am PC: hört durchgehend zu, auch bei Pausen, bis Tim auf „Fertig“ tippt.
-    // Danach steht der Text im Feld, kann korrigiert werden und wird erst mit „Eintragen“ gesendet.
     let listening = false;
-    function stopMic() {
-      listening = false;
-      if (rec) { try { rec.stop(); } catch (e) { /* egal */ } }
-    }
+    let committed = '';   // fertig erkannter Text aus früheren Abschnitten
+    let current = '';     // Text des laufenden Abschnitts
+    let nativeSubs = [];
+    const show = () => { input.value = [committed, current].filter(Boolean).join(' '); };
+    const commit = () => { committed = [committed, current].filter(Boolean).join(' ').trim(); current = ''; };
+
     function setMicUi(on) {
       micBtn.textContent = on ? '⏹ Fertig' : '🎤 Sprechen';
       micBtn.classList.toggle('rec', on);
     }
-    function toggleMic() {
+    function finishUi() {
+      setMicUi(false);
+      status.className = 'ai-status';
+      status.textContent = input.value.trim() ? 'Prüf den Text kurz und tipp dann auf „✨ Eintragen“.' : '';
+      if (!touch) input.focus();
+    }
+    function stopMic() {
+      if (!listening) return;
+      listening = false;
+      if (hasNative) {
+        Cap.nativePromise('SpeechRecognition', 'stop', {}).catch(() => {});
+        // kurz auf das letzte Ergebnis warten, dann aufräumen
+        setTimeout(() => { commit(); show(); nativeSubs.forEach(s => s.remove()); nativeSubs = []; finishUi(); }, 700);
+      } else if (rec) { try { rec.stop(); } catch (e) { /* egal */ } }
+    }
+    async function toggleMic() {
       if (listening) { stopMic(); return; }
+      committed = input.value.trim(); current = '';
+      status.className = 'ai-status';
+      if (hasNative) {
+        try {
+          let p = await Cap.nativePromise('SpeechRecognition', 'checkPermissions', {});
+          if (p.speechRecognition !== 'granted') p = await Cap.nativePromise('SpeechRecognition', 'requestPermissions', {});
+          if (p.speechRecognition !== 'granted') { status.textContent = 'Ohne Mikrofon-Erlaubnis geht es nicht. Du kannst sie in den Android-Einstellungen bei der App „Organizer“ erlauben.'; return; }
+        } catch (e) { status.textContent = 'Mikrofon-Erlaubnis: ' + (e.message || e); return; }
+        nativeSubs = [
+          Cap.addListener('SpeechRecognition', 'partialResults', d => { if (listening && d && d.matches && d.matches[0]) { current = d.matches[0]; show(); } }),
+          Cap.addListener('SpeechRecognition', 'listeningState', d => { if (d && d.status === 'stopped' && listening) setTimeout(nextNative, 600); })
+        ];
+      }
       listening = true;
       setMicUi(true);
-      status.className = 'ai-status';
       status.textContent = 'Ich höre zu … Sprich in Ruhe, Pausen sind kein Problem. Tipp auf „Fertig“, wenn du alles gesagt hast.';
-      startRec();
+      if (hasNative) nextNative(); else startWeb();
     }
-    function startRec() {
-      const before = input.value.trim();
-      let finalTxt = '';
+    // Android beendet die Erkennung nach jeder Sprechpause. Solange Tim nicht „Fertig“ getippt hat,
+    // starten wir sie einfach neu und hängen den Text an.
+    let nativeBusy = false, lastStart = 0;
+    function nextNative() {
+      if (!listening || nativeBusy || Date.now() - lastStart < 1000) return;
+      nativeBusy = true; lastStart = Date.now();
+      commit(); show();
+      Cap.nativePromise('SpeechRecognition', 'start', { language: 'de-DE', partialResults: true, popup: false, maxResults: 1 })
+        .catch(() => { if (listening) setTimeout(nextNative, 400); })  // z. B. „nichts erkannt“ nach Stille: weiter zuhören
+        .finally(() => { nativeBusy = false; });
+    }
+    function startWeb() {
+      current = '';
       rec = new Rec();
       rec.lang = 'de-DE'; rec.interimResults = true; rec.continuous = true;
       rec.onresult = ev => {
-        let interim = '';
-        for (let i = ev.resultIndex; i < ev.results.length; i++) {
+        let fin = '', interim = '';
+        for (let i = 0; i < ev.results.length; i++) {
           const r = ev.results[i];
-          if (r.isFinal) finalTxt += (finalTxt ? ' ' : '') + r[0].transcript.trim();
-          else interim += r[0].transcript;
+          if (r.isFinal) fin += (fin ? ' ' : '') + r[0].transcript.trim(); else interim += r[0].transcript;
         }
-        input.value = [before, finalTxt, interim.trim()].filter(Boolean).join(' ');
+        current = [fin, interim.trim()].filter(Boolean).join(' ');
+        show();
       };
       rec.onerror = ev => {
         if (ev.error === 'no-speech' || ev.error === 'aborted') return; // Stille: einfach weiter zuhören
@@ -110,16 +158,15 @@
       };
       rec.onend = () => {
         rec = null;
-        input.value = [before, finalTxt].filter(Boolean).join(' ');
-        if (listening) { try { startRec(); return; } catch (e) { listening = false; } }
-        setMicUi(false);
-        status.textContent = input.value.trim() ? 'Prüf den Text kurz und tipp dann auf „✨ Eintragen“.' : '';
-        input.focus();
+        commit(); show();
+        if (listening) { try { startWeb(); return; } catch (e) { listening = false; } }
+        finishUi();
       };
       rec.start();
     }
 
     async function run() {
+      if (listening) { stopMic(); await new Promise(r => setTimeout(r, 800)); }
       const text = input.value.trim();
       if (!text || goBtn.disabled) return;
       stopMic();

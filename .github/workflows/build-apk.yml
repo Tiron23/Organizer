@@ -48,6 +48,8 @@ jobs:
           npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
           # Status- und Navigationsleiste in der Farbe der App (hell oder dunkel), siehe syncSystemBars() in app.js
           npm install @capacitor/status-bar@7 @capawesome/capacitor-android-edge-to-edge-support@7
+          # Spracheingabe im KI-Fenster (bringt die Mikrofon-Berechtigung RECORD_AUDIO mit)
+          npm install @capacitor-community/speech-recognition@7
           npx cap add android
           # Standort für die Kachel „Unterwegs“ (Vorschlag der passenden Strecke, „Von hier“)
           sed -i 's#<uses-permission android:name="android.permission.INTERNET" />#&\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />#' android/app/src/main/AndroidManifest.xml
