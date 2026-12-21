@@ -229,6 +229,13 @@ input:disabled, select:disabled, textarea:disabled { opacity: .45; }
 .card.hero.k-abgabe { border-left-color: var(--warn); }
 .hero-count { font-size: 30px; font-weight: 800; color: var(--danger); line-height: 1.2; }
 .card.hero.k-abgabe .hero-count { color: var(--warn); }
+/* Klausuren-Karte liegt auf lila Verlauf: im hellen Modus dieselben hellen Farben wie im dunklen */
+.card.hero .next-lbl, .card.hero .meta { color: #c7c9de; }
+.card.hero .chip { color: #eceef7; }
+.card.hero .hero-count { color: #f87171; }
+.card.hero.k-klausur { border-left-color: #f87171; }
+.card.hero.k-abgabe { border-left-color: #fbbf24; }
+.card.hero.k-abgabe .hero-count { color: #fbbf24; }
 
 /* Termin-Typen und Klausuren */
 .kind { display: inline-block; font-size: 11.5px; font-weight: 600; padding: 0 7px; border-radius: 99px; margin-right: 6px; vertical-align: 1px; background: var(--acc-soft); color: var(--acc); }
