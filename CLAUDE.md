@@ -15,10 +15,10 @@ Tabellen in `public`, alle mit `user_id uuid default auth.uid()` und Row Level S
 
 - `modules` (name, color, notebooklm_url)
 - `tasks` (module_id, title, notes, due_date, priority 1 hoch / 2 normal / 3 niedrig, done)
-- `events` (module_id, title, start_at timestamptz, end_at, all_day, location)
+- `events` (module_id, title, kind termin|vorlesung|abgabe|klausur, start_at timestamptz, end_at, all_day, location). Klausur und Abgabe gelten als wichtig und erscheinen im Reiter „Klausuren“.
 - `notes` (module_id, title, content, updated_at)
 - `study_items` (module_id, title, planned_date, duration_min, done)
-- `files` (module_id, name, storage_path, size_bytes, mime_type)
+- `files` (module_id, name, category skript|uebung|sonstiges, storage_path, size_bytes, mime_type)
 
 Dateien liegen im privaten Storage-Bucket `uni-files`, Pfad `<user_id>/<uuid>-<name>`, mit Policy auf den eigenen Ordner.
 

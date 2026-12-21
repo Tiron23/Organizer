@@ -10,6 +10,14 @@
   /* ---------- Zustand ---------- */
   const TABLES = ['modules', 'tasks', 'events', 'notes', 'study_items', 'files'];
   const BUCKET = 'uni-files';
+  const KINDS = {
+    termin: { label: 'Termin', icon: '📅' },
+    vorlesung: { label: 'Vorlesung', icon: '🎓' },
+    abgabe: { label: 'Abgabe', icon: '📤' },
+    klausur: { label: 'Klausur', icon: '📝' }
+  };
+  const isImportant = e => e.kind === 'klausur' || e.kind === 'abgabe';
+  const FILE_CATS = { skript: 'Skript', uebung: 'Übung', sonstiges: 'Sonstiges' };
   const COLORS = ['#6366f1', '#ec4899', '#f59e0b', '#10b981', '#06b6d4', '#8b5cf6', '#ef4444', '#84cc16'];
   const S = {
     user: null, view: 'heute', channel: null,
@@ -17,7 +25,7 @@
     calMonth: null, calSel: null,
     noteSel: null, noteQ: '', noteMod: '',
     taskMod: '', showDone: false,
-    studyDone: false, fileMod: ''
+    studyDone: false, fileMod: '', fileCat: ''
   };
 
   /* ---------- Hilfsfunktionen ---------- */
@@ -57,6 +65,16 @@
     if (s === addDays(t, -1)) return 'Gestern';
     return fmtShort(s);
   }
+  function daysUntil(s) { return Math.round((parse(s) - parse(todayS())) / 86400000); }
+  function countdown(s) {
+    const n = daysUntil(s);
+    if (n === 0) return 'heute';
+    if (n === 1) return 'morgen';
+    if (n < 0) return n === -1 ? 'gestern' : `vor ${-n} Tagen`;
+    if (n < 14) return `in ${n} Tagen`;
+    return `in ${Math.round(n / 7)} Wochen`;
+  }
+  function dayCount(s) { const n = daysUntil(s); return n === 0 ? 'Heute' : n === 1 ? 'Morgen' : n + ' Tage'; }
   const weekStart = s => addDays(s, -((parse(s).getDay() + 6) % 7));
   function fmtSize(b) {
     if (b == null) return '';
@@ -78,6 +96,34 @@
   function fail(err) {
     console.error(err);
     toast((err && err.message) || String(err), 'error', 4500);
+  }
+
+  /* ---------- Hell / Dunkel ---------- */
+  const THEMES = [['auto', '🖥️', 'Automatisch'], ['light', '☀️', 'Hell'], ['dark', '🌙', 'Dunkel']];
+  function getTheme() { try { return localStorage.getItem('theme') || 'auto'; } catch (e) { return 'auto'; } }
+  function isDark() {
+    const t = getTheme();
+    return t === 'dark' || (t === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+  }
+  function applyTheme(t) {
+    try { if (t === 'auto') localStorage.removeItem('theme'); else localStorage.setItem('theme', t); } catch (e) { /* egal */ }
+    if (t === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t;
+    const meta = $('meta[name=theme-color]');
+    if (meta) meta.setAttribute('content', isDark() ? '#12131a' : '#4f46e5');
+    const b = $('#themeBtn');
+    if (b) { const x = THEMES.find(z => z[0] === t); b.textContent = x[1]; b.title = 'Darstellung: ' + x[2]; }
+  }
+  function cycleTheme() {
+    const i = THEMES.findIndex(z => z[0] === getTheme());
+    const next = THEMES[(i + 1) % THEMES.length];
+    applyTheme(next[0]);
+    toast('Darstellung: ' + next[2]);
+    if (S.view === 'mehr') render();
+  }
+  function themeSwitch() {
+    const cur = getTheme();
+    return el('div', { class: 'seg', role: 'group', 'aria-label': 'Darstellung' },
+      THEMES.map(([id, ic, lb]) => el('button', { class: id === cur ? 'on' : '', onclick: () => { applyTheme(id); render(); } }, ic + ' ' + lb)));
   }
 
   /* ---------- Daten ---------- */
@@ -271,10 +317,11 @@
   function eventRow(e) {
     const multi = evEnd(e) !== evStart(e);
     const when = e.all_day ? 'ganztägig' : fmtTime(e.start_at) + (e.end_at && !multi ? '–' + fmtTime(e.end_at) : '');
-    return el('div', { class: 'row' },
+    const k = KINDS[e.kind] && e.kind !== 'termin' ? KINDS[e.kind] : null;
+    return el('div', { class: 'row' + (isImportant(e) ? ' imp k-' + e.kind : '') },
       el('div', { class: 'time' }, when),
       el('div', { class: 'grow', onclick: () => editEvent(e) },
-        el('div', { class: 'title' }, e.title),
+        el('div', { class: 'title' }, k ? el('span', { class: 'kind k-' + e.kind }, k.icon + ' ' + k.label) : null, e.title),
         el('div', { class: 'meta' },
           multi ? el('span', {}, `${fmtShort(evStart(e))} – ${fmtShort(evEnd(e))}`) : null,
           e.location ? el('span', {}, '📍 ' + e.location) : null,
@@ -282,8 +329,8 @@
   }
 
   function quickAdd(defaultDate) {
-    const title = el('input', { id: 'qa', type: 'text', placeholder: 'Neue Aufgabe …', 'aria-label': 'Neue Aufgabe', autocomplete: 'off' });
-    const date = el('input', { type: 'date', value: defaultDate || '', 'aria-label': 'Fällig am' });
+    const title = el('input', { id: 'qa', type: 'text', placeholder: 'Was ist zu tun?', 'aria-label': 'Neue Aufgabe', autocomplete: 'off' });
+    const date = el('input', { type: 'date', value: defaultDate || '', 'aria-label': 'Bis wann', title: 'Bis wann?' });
     const m = moduleSelect('', 'Kein Modul');
     return el('form', { class: 'quick', onsubmit: async e => {
       e.preventDefault();
@@ -292,7 +339,7 @@
       title.value = '';
       await dbInsert('tasks', { title: t, due_date: date.value || null, module_id: m.value || null });
       const q = $('#qa'); if (q) q.focus();
-    } }, title, date, m, el('button', { class: 'btn', type: 'submit' }, 'Hinzufügen'));
+    } }, title, el('label', { class: 'qa-date' }, el('span', {}, 'bis'), date), m, el('button', { class: 'btn', type: 'submit' }, 'Hinzufügen'));
   }
 
   /* ---------- Bearbeiten-Dialoge ---------- */
@@ -304,7 +351,7 @@
         { key: 'notes', label: 'Notizen', type: 'textarea', value: t ? t.notes : '' },
         { key: 'due_date', label: 'Fällig am', type: 'date', value: t ? t.due_date : (defaults && defaults.due_date) || '', pair: true },
         { key: 'priority', label: 'Priorität', type: 'select', value: t ? t.priority : 2, options: [[1, '❗ Hoch'], [2, 'Normal'], [3, 'Niedrig']] },
-        { key: 'module_id', label: 'Modul', type: 'select', value: t ? t.module_id : '', options: moduleOptions() }
+        { key: 'module_id', label: 'Modul', type: 'select', value: t ? t.module_id : (defaults && defaults.module_id) || '', options: moduleOptions() }
       ],
       onSave: async v => {
         const row = { title: v.title, notes: v.notes || null, due_date: v.due_date || null, priority: Number(v.priority), module_id: v.module_id || null };
@@ -315,13 +362,14 @@
     });
   }
 
-  function editEvent(e, date) {
+  function editEvent(e, date, kind) {
     const startD = e ? evStart(e) : date || todayS();
     const endD = e ? evEnd(e) : '';
     openModal({
       title: e ? 'Termin bearbeiten' : 'Neuer Termin',
       fields: [
-        { key: 'title', label: 'Titel', value: e ? e.title : '', required: true },
+        { key: 'title', label: 'Titel', value: e ? e.title : '', required: true, placeholder: 'z. B. Klausur Mathe 1' },
+        { key: 'kind', label: 'Typ', type: 'select', value: e ? (e.kind || 'termin') : (kind || 'termin'), options: Object.entries(KINDS).map(([k, x]) => [k, x.icon + ' ' + x.label + (k === 'klausur' ? ' (sehr wichtig)' : k === 'abgabe' ? ' (wichtig)' : '')]) },
         { key: 'all_day', label: 'Ganztägig', type: 'checkbox', value: e ? e.all_day : false },
         { key: 'date', label: 'Datum', type: 'date', value: startD, required: true, pair: true },
         { key: 'to', label: 'Bis (optional)', type: 'date', value: endD && endD !== startD ? endD : '' },
@@ -341,7 +389,7 @@
           end = v.end ? new Date(`${toD}T${v.end}`) : (v.to ? new Date(`${toD}T${v.start || '09:00'}`) : null);
         }
         if (end && end < start) return 'Das Ende liegt vor dem Beginn.';
-        const row = { title: v.title, start_at: start.toISOString(), end_at: end ? end.toISOString() : null, all_day: v.all_day, location: v.location || null, module_id: v.module_id || null };
+        const row = { title: v.title, kind: v.kind || 'termin', start_at: start.toISOString(), end_at: end ? end.toISOString() : null, all_day: v.all_day, location: v.location || null, module_id: v.module_id || null };
         if (e) await dbUpdate('events', e.id, row); else await dbInsert('events', row);
         S.calSel = v.date; S.calMonth = monthStart(v.date);
       },
@@ -392,9 +440,10 @@
       title: 'Datei bearbeiten',
       fields: [
         { key: 'name', label: 'Name', value: f.name, required: true },
+        { key: 'category', label: 'Art', type: 'select', value: f.category || 'sonstiges', options: Object.entries(FILE_CATS) },
         { key: 'module_id', label: 'Modul', type: 'select', value: f.module_id, options: moduleOptions() }
       ],
-      onSave: async v => { await dbUpdate('files', f.id, { name: v.name, module_id: v.module_id || null }); },
+      onSave: async v => { await dbUpdate('files', f.id, { name: v.name, category: v.category || 'sonstiges', module_id: v.module_id || null }); },
       onDelete: async () => {
         const { error } = await sb.storage.from(BUCKET).remove([f.storage_path]);
         if (error) { fail(error); return; }
@@ -405,24 +454,87 @@
   }
 
   /* ---------- Ansicht: Heute ---------- */
+  function upcomingImportant(fromDay) {
+    return S.data.events.filter(e => isImportant(e) && evStart(e) >= fromDay)
+      .sort((a, b) => new Date(a.start_at) - new Date(b.start_at));
+  }
+  function nextEvent() {
+    const now = new Date();
+    return S.data.events
+      .filter(e => (e.all_day ? evEnd(e) >= todayS() : new Date(e.end_at || e.start_at) >= now))
+      .sort((a, b) => new Date(a.start_at) - new Date(b.start_at))[0];
+  }
+  function stat(n, label, href, cls) {
+    return el('a', { class: 'stat' + (cls ? ' ' + cls : ''), href }, el('b', {}, n), el('span', {}, label));
+  }
   function viewHeute() {
     const t = todayS(), tm = addDays(t, 1);
     const tasks = S.data.tasks.filter(x => !x.done && x.due_date && x.due_date <= t).sort(byDue);
+    const overdue = tasks.filter(x => x.due_date < t).length;
     const study = S.data.study_items.filter(x => !x.done && x.planned_date && x.planned_date <= t)
       .sort((a, b) => a.planned_date.localeCompare(b.planned_date));
     const evToday = eventsOn(t), evTomorrow = eventsOn(tm);
+    const nx = nextEvent();
+    const imp = upcomingImportant(t);
+    const soon = imp.filter(e => daysUntil(evStart(e)) <= 14);
+    const h = new Date().getHours();
+    const greet = h < 11 ? 'Guten Morgen' : h < 18 ? 'Hallo' : 'Guten Abend';
     return el('div', {},
-      el('p', { class: 'hint', style: 'margin-top:-8px' }, fmtLong(t)),
-      card('Aufgaben heute und überfällig', [
+      el('p', { class: 'hello' }, greet + '! ', el('span', {}, fmtLong(t))),
+      el('div', { class: 'stats' },
+        stat(tasks.length, overdue ? `Aufgaben (${overdue} überfällig)` : 'Aufgaben heute', '#aufgaben', overdue ? 'red' : ''),
+        stat(evToday.length, evToday.length === 1 ? 'Termin heute' : 'Termine heute', '#kalender'),
+        imp.length ? stat(dayCount(evStart(imp[0])), 'bis ' + (KINDS[imp[0].kind] || {}).label + ': ' + imp[0].title, '#klausuren', daysUntil(evStart(imp[0])) <= 7 ? 'red' : '')
+          : stat('–', 'keine Klausur geplant', '#klausuren')),
+      nx ? el('section', { class: 'card next', onclick: () => editEvent(nx) },
+        el('div', { class: 'next-lbl' }, 'Als Nächstes'),
+        el('div', { class: 'next-title' }, nx.kind && nx.kind !== 'termin' ? (KINDS[nx.kind] || {}).icon + ' ' : '', nx.title),
+        el('div', { class: 'meta' },
+          el('span', {}, relDay(evStart(nx)) + (nx.all_day ? ', ganztägig' : ', ' + fmtTime(nx.start_at) + ' Uhr')),
+          nx.location ? el('span', {}, '📍 ' + nx.location) : null, chip(nx.module_id))) : null,
+      soon.length ? card('Bald wichtig', soon.slice(0, 4).map(examRow), el('a', { class: 'btn small sec', href: '#klausuren' }, 'Alle')) : null,
+      card('Zu erledigen', [
         quickAdd(t),
         tasks.length ? tasks.map(taskRow) : hint('Nichts offen für heute. 🎉')
-      ]),
+      ], el('a', { class: 'btn small sec', href: '#aufgaben' }, 'Alle')),
       card('Termine', [
         evToday.length ? evToday.map(eventRow) : hint('Heute keine Termine.'),
         evTomorrow.length ? [el('div', { class: 'group-title' }, 'Morgen'), evTomorrow.map(eventRow)] : null
       ], el('button', { class: 'btn small sec', onclick: () => editEvent(null, t) }, '+ Termin')),
-      card('Lernplan heute', study.length ? study.map(studyRow) : hint('Keine Lerneinheit geplant.'),
-        el('button', { class: 'btn small sec', onclick: () => editStudy(null, { planned_date: t }) }, '+ Einheit')));
+      study.length ? card('Lernplan heute', study.map(studyRow),
+        el('button', { class: 'btn small sec', onclick: () => editStudy(null, { planned_date: t }) }, '+ Einheit')) : null);
+  }
+
+  /* ---------- Ansicht: Klausuren ---------- */
+  function examRow(e) {
+    const d = evStart(e), n = daysUntil(d);
+    const k = KINDS[e.kind] || KINDS.termin;
+    return el('div', { class: 'row exam k-' + e.kind + (n < 0 ? ' past' : '') },
+      el('div', { class: 'count' + (n >= 0 && n <= 7 ? ' soon' : '') }, n >= 0 ? el('b', {}, n === 0 ? '!' : n) : '✓', el('span', {}, n === 0 ? 'heute' : n === 1 ? 'Tag' : n > 0 ? 'Tage' : '')),
+      el('div', { class: 'grow', onclick: () => editEvent(e) },
+        el('div', { class: 'title' }, el('span', { class: 'kind k-' + e.kind }, k.icon + ' ' + k.label), e.title),
+        el('div', { class: 'meta' },
+          el('span', {}, fmtShort(d) + (e.all_day ? '' : ', ' + fmtTime(e.start_at) + ' Uhr') + ' · ' + countdown(d)),
+          e.location ? el('span', {}, '📍 ' + e.location) : null, chip(e.module_id))));
+  }
+  function viewKlausuren() {
+    const t = todayS();
+    const all = S.data.events.filter(isImportant).sort((a, b) => new Date(a.start_at) - new Date(b.start_at));
+    const up = all.filter(e => evStart(e) >= t);
+    const past = all.filter(e => evStart(e) < t).reverse();
+    const first = up[0];
+    return el('div', {},
+      el('div', { class: 'day-actions', style: 'margin:-4px 0 14px' },
+        el('button', { class: 'btn', onclick: () => editEvent(null, t, 'klausur') }, '+ Klausur'),
+        el('button', { class: 'btn sec', onclick: () => editEvent(null, t, 'abgabe') }, '+ Abgabe')),
+      first ? el('section', { class: 'card hero k-' + first.kind, onclick: () => editEvent(first) },
+        el('div', { class: 'next-lbl' }, 'Als Nächstes'),
+        el('div', { class: 'hero-count' }, countdown(evStart(first))),
+        el('div', { class: 'next-title' }, (KINDS[first.kind] || {}).label + ': ' + first.title),
+        el('div', { class: 'meta' }, fmtLong(evStart(first)) + (first.all_day ? '' : ', ' + fmtTime(first.start_at) + ' Uhr'),
+          first.location ? el('span', {}, '📍 ' + first.location) : null, chip(first.module_id))) : null,
+      card('Anstehend', up.length ? up.map(examRow) : hint('Keine Klausuren oder Abgaben eingetragen. Leg oben eine an, oder wähle bei einem Termin den Typ „Klausur“ oder „Abgabe“.')),
+      past.length ? el('details', { class: 'card' }, el('summary', {}, `Vergangen (${past.length})`), past.map(examRow)) : null);
   }
 
   /* ---------- Ansicht: Aufgaben ---------- */
@@ -466,15 +578,17 @@
       const ev = eventsOn(d);
       const tk = S.data.tasks.filter(x => !x.done && x.due_date === d);
       const st = S.data.study_items.filter(x => !x.done && x.planned_date === d);
-      const dots = [
-        ...ev.slice(0, 3).map(e => el('i', { style: `--c:${(mod(e.module_id) || {}).color || 'var(--acc)'}` })),
-        ...tk.slice(0, 2).map(x => el('i', { class: 'tk', style: `--c:${(mod(x.module_id) || {}).color || 'var(--mut)'}` })),
-        ...st.slice(0, 1).map(x => el('i', { class: 'tk', style: '--c:var(--ok)' }))
+      const items = [
+        ...ev.map(e => el('span', { class: 'cal-ev k-' + (e.kind || 'termin'), style: `--c:${(mod(e.module_id) || {}).color || 'var(--acc)'}` },
+          (isImportant(e) ? KINDS[e.kind].icon + ' ' : '') + (e.all_day ? '' : fmtTime(e.start_at) + ' ') + e.title)),
+        ...tk.map(x => el('span', { class: 'cal-ev tk' }, '☐ ' + x.title)),
+        ...st.map(x => el('span', { class: 'cal-ev st' }, '📖 ' + x.title))
       ];
+      const more = items.length > 3 ? el('span', { class: 'cal-more' }, '+' + (items.length - 3)) : null;
       cells.push(el('button', {
-        class: 'cal-cell' + (d.slice(0, 7) !== m.slice(0, 7) ? ' other' : '') + (d === t ? ' today' : '') + (d === S.calSel ? ' sel' : ''),
+        class: 'cal-cell' + (d.slice(0, 7) !== m.slice(0, 7) ? ' other' : '') + (d === t ? ' today' : '') + (d === S.calSel ? ' sel' : '') + (ev.some(isImportant) ? ' has-imp' : ''),
         'aria-label': fmtLong(d), onclick: () => { S.calSel = d; render(); }
-      }, el('span', { class: 'num' }, parse(d).getDate()), el('span', { class: 'dots' }, dots)));
+      }, el('span', { class: 'num' }, parse(d).getDate()), el('span', { class: 'cal-items' }, items.slice(0, 3), more)));
     }
     const sel = S.calSel;
     const evs = eventsOn(sel);
@@ -498,6 +612,7 @@
         sts.length ? [el('div', { class: 'group-title' }, 'Lernplan'), sts.map(studyRow)] : null,
         el('div', { class: 'day-actions' },
           el('button', { class: 'btn small', onclick: () => editEvent(null, sel) }, '+ Termin'),
+          el('button', { class: 'btn small sec', onclick: () => editEvent(null, sel, 'klausur') }, '+ Klausur'),
           el('button', { class: 'btn small sec', onclick: () => editTask(null, { due_date: sel }) }, '+ Aufgabe'),
           el('button', { class: 'btn small sec', onclick: () => editStudy(null, { planned_date: sel }) }, '+ Lernen'))));
   }
@@ -607,14 +722,14 @@
     if (/word|\.docx?|presentation|\.pptx?|sheet|\.xlsx?|csv|text/.test(x)) return '📝';
     return '📎';
   }
-  async function uploadFiles(files, moduleId) {
+  async function uploadFiles(files, moduleId, category) {
     let ok = 0;
     for (const f of files) {
       toast(`Lade „${f.name}“ hoch …`, '', 0);
       const path = `${S.user.id}/${crypto.randomUUID()}-${f.name.replace(/[^\w.\-]+/g, '_')}`;
       const up = await sb.storage.from(BUCKET).upload(path, f, { contentType: f.type || undefined });
       if (up.error) { fail(up.error); continue; }
-      const row = await dbInsert('files', { name: f.name, storage_path: path, size_bytes: f.size, mime_type: f.type || null, module_id: moduleId || null });
+      const row = await dbInsert('files', { name: f.name, storage_path: path, size_bytes: f.size, mime_type: f.type || null, module_id: moduleId || null, category: category || 'sonstiges' });
       if (row) ok++; else await sb.storage.from(BUCKET).remove([path]);
     }
     if (ok) toast(ok === 1 ? 'Datei hochgeladen ✓' : `${ok} Dateien hochgeladen ✓`);
@@ -629,14 +744,17 @@
     if (w) w.location.href = data.signedUrl; else location.href = data.signedUrl;
   }
   function viewDateien() {
-    const files = S.data.files.filter(f => !S.fileMod || f.module_id === S.fileMod)
+    const files = S.data.files.filter(f => (!S.fileMod || f.module_id === S.fileMod) && (!S.fileCat || (f.category || 'sonstiges') === S.fileCat))
       .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
-    const input = el('input', { type: 'file', multiple: true, class: 'hidden', onchange: e => { uploadFiles([...e.target.files], S.fileMod); e.target.value = ''; } });
+    const input = el('input', { type: 'file', multiple: true, class: 'hidden', onchange: e => { uploadFiles([...e.target.files], S.fileMod, S.fileCat); e.target.value = ''; } });
     const msel = moduleSelect(S.fileMod, 'Alle Module', e => { S.fileMod = e.target.value; render(); });
+    const csel = el('select', { onchange: e => { S.fileCat = e.target.value; render(); } },
+      el('option', { value: '' }, 'Alle Arten'), Object.entries(FILE_CATS).map(([k, l]) => el('option', { value: k }, l)));
+    csel.value = S.fileCat;
     const m = mod(S.fileMod);
     const wrap = el('div', { class: 'dropzone' },
       el('div', { class: 'card' },
-        el('div', { class: 'filters' }, msel,
+        el('div', { class: 'filters' }, msel, csel,
           el('button', { class: 'btn', onclick: () => input.click() }, '⬆ Hochladen'),
           m && m.notebooklm_url ? el('a', { class: 'btn sec', href: m.notebooklm_url, target: '_blank', rel: 'noopener' }, '📓 NotebookLM') : null, input),
         el('p', { class: 'hint' }, S.fileMod ? 'Neue Dateien landen in diesem Modul. Du kannst sie auch hierher ziehen.' : 'Wähle ein Modul, damit neue Dateien direkt zugeordnet werden.'),
@@ -644,65 +762,123 @@
           el('div', { class: 'file-ic' }, fileIcon(f.mime_type, f.name)),
           el('div', { class: 'grow', onclick: () => openFile(f) },
             el('div', { class: 'title' }, f.name),
-            el('div', { class: 'meta' }, fmtSize(f.size_bytes), f.created_at ? new Date(f.created_at).toLocaleDateString('de-DE') : null, chip(f.module_id))),
+            el('div', { class: 'meta' }, f.category && f.category !== 'sonstiges' ? el('span', { class: 'chip' }, FILE_CATS[f.category]) : null, fmtSize(f.size_bytes), f.created_at ? new Date(f.created_at).toLocaleDateString('de-DE') : null, chip(f.module_id))),
           el('button', { class: 'ghost', 'aria-label': 'Bearbeiten', onclick: () => editFile(f) }, '⋯'))) : hint('Noch keine Dateien.')));
     wrap.addEventListener('dragover', e => { e.preventDefault(); wrap.classList.add('drag'); });
     wrap.addEventListener('dragleave', () => wrap.classList.remove('drag'));
     wrap.addEventListener('drop', e => {
       e.preventDefault(); wrap.classList.remove('drag');
-      if (e.dataTransfer && e.dataTransfer.files.length) uploadFiles([...e.dataTransfer.files], S.fileMod);
+      if (e.dataTransfer && e.dataTransfer.files.length) uploadFiles([...e.dataTransfer.files], S.fileMod, S.fileCat);
     });
     return wrap;
   }
 
   /* ---------- Ansicht: Module ---------- */
+  function modFileList(m, cat, label) {
+    const files = S.data.files.filter(f => f.module_id === m.id && (f.category || 'sonstiges') === cat)
+      .sort((a, b) => a.name.localeCompare(b.name, 'de'));
+    const input = el('input', { type: 'file', multiple: true, class: 'hidden', onchange: e => { uploadFiles([...e.target.files], m.id, cat); e.target.value = ''; } });
+    return el('div', { class: 'mod-sec' },
+      el('div', { class: 'mod-sec-head' }, el('span', {}, `${label} (${files.length})`),
+        el('button', { class: 'ghost small', onclick: () => input.click(), title: label + ' hochladen' }, '+ hochladen'), input),
+      files.slice(0, 4).map(f => el('button', { class: 'mod-file', onclick: () => openFile(f) }, fileIcon(f.mime_type, f.name) + ' ' + f.name)),
+      files.length > 4 ? el('a', { class: 'mod-more', href: '#dateien', onclick: () => { S.fileMod = m.id; } }, `alle ${files.length} anzeigen`) : null);
+  }
   function viewModule() {
+    const t = todayS();
     const mods = S.data.modules.slice().sort((a, b) => a.name.localeCompare(b.name));
     return el('div', {},
       el('p', { style: 'margin-top:-6px' }, el('button', { class: 'btn', onclick: () => editModule(null) }, '+ Neues Modul')),
       mods.length ? el('div', { class: 'mod-grid' }, mods.map(m => {
-        const open = S.data.tasks.filter(t => t.module_id === m.id && !t.done).length;
+        const open = S.data.tasks.filter(x => x.module_id === m.id && !x.done).sort(byDue);
+        const exam = S.data.events.filter(e => e.module_id === m.id && isImportant(e) && evStart(e) >= t)
+          .sort((a, b) => new Date(a.start_at) - new Date(b.start_at))[0];
         const notes = S.data.notes.filter(n => n.module_id === m.id).length;
-        const files = S.data.files.filter(f => f.module_id === m.id).length;
         return el('section', { class: 'card mod-card', style: `--c:${m.color || '#6366f1'}` },
-          el('h3', {}, m.name),
-          el('div', { class: 'meta' }, `${open} offene Aufgaben · ${notes} Notizen · ${files} Dateien`),
+          el('div', { class: 'mod-top' },
+            el('h3', {}, m.name),
+            el('button', { class: 'ghost small', onclick: () => editModule(m), 'aria-label': 'Modul bearbeiten' }, '✎')),
+          exam ? el('div', { class: 'mod-exam k-' + exam.kind + (daysUntil(evStart(exam)) <= 7 ? ' soon' : ''), onclick: () => editEvent(exam) },
+            (KINDS[exam.kind] || {}).icon + ' ' + (KINDS[exam.kind] || {}).label + ' ' + countdown(evStart(exam)) + ' · ' + fmtShort(evStart(exam))) : null,
+          el('div', { class: 'mod-sec' },
+            el('div', { class: 'mod-sec-head' }, el('span', {}, `Steht an (${open.length})`),
+              el('button', { class: 'ghost small', onclick: () => editTask(null, { module_id: m.id }), title: 'Aufgabe anlegen' }, '+ Aufgabe')),
+            open.length ? open.slice(0, 3).map(x => el('div', { class: 'mod-task', onclick: () => editTask(x) },
+              '☐ ' + x.title, x.due_date ? el('span', { class: x.due_date < t ? 'overdue' : '' }, ' · ' + relDay(x.due_date)) : null)) : el('div', { class: 'hint', style: 'padding:2px 0' }, 'Nichts offen.')),
+          modFileList(m, 'skript', 'Skripte'),
+          modFileList(m, 'uebung', 'Übungsaufgaben'),
           el('div', { class: 'mod-actions' },
-            m.notebooklm_url ? el('a', { class: 'btn', href: m.notebooklm_url, target: '_blank', rel: 'noopener' }, '📓 NotebookLM') : el('span', { class: 'hint' }, 'Kein Notebook-Link'),
-            el('button', { class: 'ghost', onclick: () => editModule(m) }, 'Bearbeiten')));
-      })) : hint('Lege dein erstes Modul an, zum Beispiel ein Uni-Fach. Aufgaben, Notizen und Dateien kannst du dann zuordnen und pro Modul einen NotebookLM-Link hinterlegen.'));
+            m.notebooklm_url ? el('a', { class: 'btn', href: m.notebooklm_url, target: '_blank', rel: 'noopener' }, '📓 NotebookLM')
+              : el('button', { class: 'btn sec', onclick: () => editModule(m) }, '📓 NotebookLM-Link hinzufügen'),
+            el('a', { class: 'ghost', href: '#notizen', onclick: () => { S.noteMod = m.id; } }, `Notizen (${notes})`)));
+      })) : hint('Lege dein erstes Modul an, zum Beispiel ein Uni-Fach. Dann siehst du hier pro Fach, was ansteht, deine Skripte und Übungen und den NotebookLM-Link.'));
+  }
+
+  /* ---------- Ansicht: Mehr ---------- */
+  function viewMehr() {
+    return el('div', {},
+      el('div', { class: 'more-grid' }, VIEWS.filter(v => !v.main && v.id !== 'mehr').map(v =>
+        el('a', { class: 'card more-item', href: '#' + v.id }, el('span', { class: 'ic' }, v.icon), el('span', {}, v.label)))),
+      card('Darstellung', themeSwitch()),
+      card('Konto', [el('p', { class: 'hint', style: 'padding-top:0' }, 'Angemeldet als ' + (S.user.email || '')),
+        el('button', { class: 'btn danger', onclick: logout }, 'Abmelden')]));
   }
 
   /* ---------- Rahmen, Navigation ---------- */
   const VIEWS = [
-    { id: 'heute', label: 'Heute', icon: '🏠', fn: viewHeute },
-    { id: 'aufgaben', label: 'Aufgaben', icon: '✅', fn: viewAufgaben },
-    { id: 'kalender', label: 'Kalender', icon: '📅', fn: viewKalender },
+    { id: 'heute', label: 'Heute', icon: '🏠', fn: viewHeute, main: true },
+    { id: 'kalender', label: 'Kalender', icon: '📅', fn: viewKalender, main: true },
+    { id: 'aufgaben', label: 'To-Do', icon: '✅', fn: viewAufgaben, main: true },
+    { id: 'klausuren', label: 'Klausuren', icon: '🎯', fn: viewKlausuren, main: true },
+    { id: 'module', label: 'Module', icon: '📚', fn: viewModule },
     { id: 'notizen', label: 'Notizen', icon: '📝', fn: viewNotizen },
-    { id: 'lernplan', label: 'Lernplan', icon: '🎓', fn: viewLernplan },
+    { id: 'lernplan', label: 'Lernplan', icon: '📖', fn: viewLernplan },
     { id: 'dateien', label: 'Dateien', icon: '📁', fn: viewDateien },
-    { id: 'module', label: 'Module', icon: '📚', fn: viewModule }
+    { id: 'mehr', label: 'Mehr', icon: '☰', fn: viewMehr }
   ];
   function readHash() {
     const h = location.hash.slice(1);
     S.view = VIEWS.some(v => v.id === h) ? h : 'heute';
   }
+  function navItem(v) {
+    return el('a', { class: 'nav-item' + (v.main ? '' : v.id === 'mehr' ? ' only-mobile' : ' only-desk'), href: '#' + v.id, 'data-v': v.id },
+      el('span', { class: 'ic' }, v.icon), el('span', { class: 'lb' }, v.label));
+  }
+  function openAddMenu() {
+    const t = todayS();
+    const pick = fn => () => { bg.remove(); fn(); };
+    const bg = el('div', { class: 'modal-bg', onmousedown: e => { if (e.target === bg) bg.remove(); } },
+      el('div', { class: 'modal add-menu', role: 'dialog', 'aria-modal': 'true' },
+        el('h2', {}, 'Was möchtest du eintragen?'),
+        el('button', { class: 'add-opt', onclick: pick(() => editTask(null, { due_date: '' })) }, '✅ Aufgabe'),
+        el('button', { class: 'add-opt', onclick: pick(() => editEvent(null, S.view === 'kalender' ? S.calSel : t)) }, '📅 Termin'),
+        el('button', { class: 'add-opt', onclick: pick(() => editEvent(null, t, 'klausur')) }, '🎯 Klausur oder Abgabe'),
+        el('button', { class: 'add-opt', onclick: pick(async () => { location.hash = '#notizen'; await newNote(); }) }, '📝 Notiz'),
+        el('button', { class: 'ghost', style: 'width:100%;margin-top:6px', onclick: () => bg.remove() }, 'Abbrechen')));
+    document.body.append(bg);
+  }
   function buildShell() {
     $('#app').replaceChildren(el('div', { class: 'shell' },
       el('nav', { class: 'side', 'aria-label': 'Hauptmenü' },
         el('div', { class: 'brand' }, '📋 Organizer'),
-        VIEWS.map(v => el('a', { class: 'nav-item', href: '#' + v.id, 'data-v': v.id }, el('span', { class: 'ic' }, v.icon), el('span', { class: 'lb' }, v.label)))),
+        VIEWS.filter(v => v.main).map(navItem),
+        el('div', { class: 'nav-sep only-desk' }, 'Uni & mehr'),
+        VIEWS.filter(v => !v.main).map(navItem),
+        el('div', { class: 'side-foot only-desk' },
+          el('button', { class: 'ghost', onclick: logout }, 'Abmelden'))),
       el('main', {},
         el('header', { class: 'top' },
           el('h1', { id: 'title' }), el('span', { class: 'spacer' }),
           el('span', { id: 'sync', class: 'sync', title: 'Nicht live verbunden' }),
-          el('button', { class: 'ghost', onclick: logout }, 'Abmelden')),
-        el('div', { id: 'view' }))));
+          el('button', { id: 'themeBtn', class: 'ghost icon-btn', onclick: cycleTheme, 'aria-label': 'Hell oder dunkel' })),
+        el('div', { id: 'view' })),
+      el('button', { class: 'fab', onclick: openAddMenu, 'aria-label': 'Neu eintragen', title: 'Neu eintragen' }, '+')));
+    applyTheme(getTheme());
   }
   function render() {
     if (!S.user || !$('#view')) return;
     const v = VIEWS.find(x => x.id === S.view) || VIEWS[0];
-    document.querySelectorAll('.nav-item').forEach(a => a.classList.toggle('active', a.dataset.v === v.id));
+    document.querySelectorAll('.nav-item').forEach(a => a.classList.toggle('active', a.dataset.v === v.id || (a.dataset.v === 'mehr' && !v.main)));
     $('#title').textContent = v.label;
     document.title = v.label + ' · Organizer';
     $('#view').replaceChildren(v.fn());
