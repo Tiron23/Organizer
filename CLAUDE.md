@@ -1,0 +1,55 @@
+# Organizer: Projektüberblick für Claude Code
+
+Persönlicher Organizer von Tim (Student, Werkstudent). Aufgaben, Kalender, Notizen, Lernplan, Uni-Dateien und pro Modul ein Link zu NotebookLM. Läuft am PC im Browser und am Samsung-Handy als Android-App. Sprache der Oberfläche: Deutsch. Antworte Tim auf Deutsch, in kurzen und klaren Schritten. Tim programmiert nicht selbst, erkläre Schritte so, dass er sie ohne Vorwissen ausführen kann.
+
+## Aufbau
+
+- Reine Web-App ohne Build-Schritt: `index.html`, `app.js`, `style.css`, `config.js`, `manifest.json`, Icons. Kein Framework, kein Bundler.
+- `app.js` baut die Oberfläche mit einer kleinen Hilfsfunktion `el()` (kein innerHTML mit Nutzerdaten). Sieben Ansichten: Heute, Aufgaben, Kalender, Notizen, Lernplan, Dateien, Module. Navigation über `#hash`.
+- Supabase-Client kommt per CDN (`@supabase/supabase-js@2`). Zugangsdaten stehen in `config.js` (Project URL und Publishable Key, beides darf öffentlich sein). Den Secret Key niemals ins Repository.
+- Live-Sync zwischen Geräten über Supabase Realtime (`postgres_changes`), zusätzlich Neuladen beim Zurückkehren in die App.
+
+## Datenbank (Supabase, Projekt "Organizer", Ref `bjlwvjtjblftapnzkojg`, Region eu-west-1)
+
+Tabellen in `public`, alle mit `user_id uuid default auth.uid()` und Row Level Security (Policy "own rows": nur eigene Zeilen):
+
+- `modules` (name, color, notebooklm_url)
+- `tasks` (module_id, title, notes, due_date, priority 1 hoch / 2 normal / 3 niedrig, done)
+- `events` (module_id, title, start_at timestamptz, end_at, all_day, location)
+- `notes` (module_id, title, content, updated_at)
+- `study_items` (module_id, title, planned_date, duration_min, done)
+- `files` (module_id, name, storage_path, size_bytes, mime_type)
+
+Dateien liegen im privaten Storage-Bucket `uni-files`, Pfad `<user_id>/<uuid>-<name>`, mit Policy auf den eigenen Ordner.
+
+Wichtig:
+- Die Rolle `authenticated` braucht ausdrückliche `GRANT`-Rechte auf die Tabellen (neuere Supabase-Projekte vergeben sie nicht automatisch). Das ist bereits eingerichtet. Bei neuen Tabellen: Grants und RLS-Policy nicht vergessen.
+- Zeitzone des Nutzers: Europe/Berlin. Termine immer mit Zeitzone speichern.
+- Es gibt genau einen Account (Tims E-Mail). Das Anlegen neuer Konten kann in Supabase abgeschaltet werden.
+- Wenn Einträge über die Supabase-Anbindung (MCP) statt über die App angelegt werden, muss `user_id` ausdrücklich gesetzt werden (aus `auth.users`), sonst sieht die App die Zeilen nicht.
+
+## Veröffentlichung
+
+- Web: GitHub Pages aus dem Zweig `main`, Ordner root. Adresse: `https://<github-name>.github.io/organizer/`. In Supabase unter Authentication, URL Configuration muss die Site URL auf diese Adresse zeigen.
+- Android: `.github/workflows/build-apk.yml` baut mit Capacitor 7 eine Debug-APK und legt sie im Release `apk-latest` ab (Datei `Organizer.apk`). Die App lädt ihren Inhalt live von der GitHub-Pages-Adresse (`server.url`). Änderungen an der Oberfläche brauchen deshalb keine neue APK. Eine neue APK ist nur für Änderungen an der nativen Hülle nötig (Workflow manuell starten über Actions, "Run workflow"). Die Debug-Signatur wechselt bei jedem Build, ein Update über eine bestehende Installation kann deshalb scheitern, dann zuerst deinstallieren.
+- Das Datei-Öffnen in `app.js` (`openFile`) unterscheidet Browser und Capacitor-App.
+
+## Entscheidungen von Tim
+
+- Supabase als Backend, Hosting über GitHub Pages (eine Seite, die in Claude veröffentlicht wird, darf nicht auf Supabase zugreifen).
+- NotebookLM nur als Link pro Modul, keine Einbettung.
+- Familien-Freigaben (geteilte Pläne, mehrere Nutzer) vorerst nicht. Datenmodell trägt es später (eigene Freigabe-Tabelle, Policies erweitern).
+- Ein KI-Button in der App, der Sprache in Termine verwandelt, ist offen. Er bräuchte einen API-Schlüssel (kostenpflichtig, getrennt vom Abo) und eine Supabase Edge Function, damit der Schlüssel nicht in der App liegt. Tim wollte zuerst die Kosten wissen und ein Ausgabenlimit. Einfachere Alternative: Eingabefeld mit festem Muster ohne KI.
+- Ein Android-Widget (heutige Aufgaben und nächster Termin) ist geplant. Offen ist, ob es live auf die Datenbank zugreifen kann.
+
+## Nächste Schritte
+
+1. Aussehen und Struktur verbessern: klarere Startseite, weniger Klicks, übersichtlichere Navigation. Tim sammelt dazu Beispiele und Screenshots.
+2. Eigenes App-Symbol statt des Capacitor-Standardsymbols.
+3. Optional: Schnell-Eingabefeld für Termine und Aufgaben, KI-Button, Widget.
+
+## Arbeitsweise
+
+- Nach Änderungen kurz im Browser testen (Anmeldung, Aufgabe anlegen, Kalender, Notiz speichern) und auf Konsolenfehler achten.
+- Kleine, überschaubare Commits. Nach dem Push aktualisiert sich GitHub Pages innerhalb von ein bis zwei Minuten.
+- Bestehende Daten dürfen durch Änderungen am Schema nicht verloren gehen. Vor Schema-Änderungen kurz mit Tim abstimmen.
