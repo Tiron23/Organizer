@@ -47,6 +47,9 @@ jobs:
           npm init -y
           npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
           npx cap add android
+          # Standort für die Kachel „Unterwegs“ (Vorschlag der passenden Strecke, „Von hier“)
+          sed -i 's#<uses-permission android:name="android.permission.INTERNET" />#&\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />#' android/app/src/main/AndroidManifest.xml
+          grep -q ACCESS_FINE_LOCATION android/app/src/main/AndroidManifest.xml
           npx --yes @capacitor/assets@3 generate --android --iconBackgroundColor "#1e1b4b" --iconBackgroundColorDark "#1e1b4b"
           npx cap sync android
 

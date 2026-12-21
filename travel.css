@@ -1,0 +1,27 @@
+/* Kachel „Unterwegs“ (travel.js) */
+.tv-btns { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+.tv-btn { border: 1px solid var(--line); background: var(--card); color: var(--fg); border-radius: 99px; padding: 6px 12px; font-size: 14px; cursor: pointer; }
+.tv-btn:hover { border-color: var(--acc); }
+.tv-btn.sug { border-color: var(--acc); color: var(--acc); }
+.tv-btn.on { background: var(--acc); border-color: var(--acc); color: var(--acc-fg); }
+.tv-head { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--mut); margin: 2px 2px 4px; }
+.tv-trip { border-top: 1px solid var(--line); padding: 8px 2px; }
+.tv-trip.bad .tv-main b { color: var(--danger); }
+.tv-main { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.tv-trip.first .tv-main b { font-size: 18px; }
+.tv-sub { font-size: 13px; color: var(--mut); }
+.tv-warn { font-size: 12px; font-weight: 600; color: var(--danger); }
+.tv-legs { display: flex; flex-direction: column; gap: 3px; margin-top: 4px; }
+.tv-leg { display: flex; align-items: center; gap: 8px; font-size: 13px; min-width: 0; }
+.tv-leg.x .tv-stops { text-decoration: line-through; color: var(--danger); }
+.tv-line { flex: none; min-width: 38px; text-align: center; font-size: 12px; font-weight: 700; padding: 1px 6px; border-radius: 6px; background: var(--acc-soft); color: var(--acc); }
+.tv-line.s { background: #0a8a3a; color: #fff; }
+.tv-line.u { background: #1f5fae; color: #fff; }
+.tv-line.r { background: #6b7086; color: #fff; }
+.tv-time { flex: none; font-variant-numeric: tabular-nums; }
+.tv-time.x { text-decoration: line-through; color: var(--danger); }
+.tv-time em { font-style: normal; font-weight: 600; margin-left: 4px; }
+.tv-time em.late { color: var(--danger); }
+.tv-time em.ok { color: var(--ok); }
+.tv-stops { color: var(--mut); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.tv-err { color: var(--danger); }

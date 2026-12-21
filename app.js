@@ -585,6 +585,7 @@
     return el('div', { class: 'bento' },
       hero, examTile, openTile,
       tile('wide', 'Diese Woche', 'kalender', weekStrip(t)),
+      window.OrganizerTravel ? window.OrganizerTravel.tile() : null,
       tile('wide', 'Zu erledigen', 'aufgaben',
         tasks.length ? tasks.map(taskRow) : hint('Nichts offen für heute.'),
         tileAdd('Aufgabe hinzufügen', () => editTask(null, { due_date: t }))),
