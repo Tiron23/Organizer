@@ -620,9 +620,12 @@
     if (ok) toast(ok === 1 ? 'Datei hochgeladen ✓' : `${ok} Dateien hochgeladen ✓`);
   }
   async function openFile(f) {
-    const w = window.open('', '_blank');
+    const native = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+    // Im Browser vorab ein Fenster öffnen (Popup-Schutz), in der Android-App direkt die Adresse öffnen
+    const w = native ? null : window.open('', '_blank');
     const { data, error } = await sb.storage.from(BUCKET).createSignedUrl(f.storage_path, 300);
     if (error) { if (w) w.close(); fail(error); return; }
+    if (native) { window.open(data.signedUrl, '_system'); return; }
     if (w) w.location.href = data.signedUrl; else location.href = data.signedUrl;
   }
   function viewDateien() {
