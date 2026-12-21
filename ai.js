@@ -1,0 +1,148 @@
+'use strict';
+/* KI-Eingabe: Tim spricht oder tippt einen Satz, die Supabase-Funktion "ai-parse"
+   macht daraus Aufgaben, Termine und Lerneinheiten, und diese werden sofort eingetragen.
+   Jeder Eintrag lässt sich direkt danach rückgängig machen. */
+(function () {
+  const WEEKDAYS = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
+  const ICON = { task: '✅', event: '📅', study: '📚' };
+  const KIND_ICON = { termin: '📅', vorlesung: '🎓', abgabe: '📤', klausur: '📝' };
+  const TABLE = { task: 'tasks', event: 'events', study: 'study_items' };
+  const pad = n => String(n).padStart(2, '0');
+  const isDate = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s);
+  const isTime = s => typeof s === 'string' && /^\d{1,2}:\d{2}$/.test(s);
+
+  function toRow(it, today) {
+    const title = String(it.title || '').trim().slice(0, 200) || 'Ohne Titel';
+    const module_id = it.module_id || null;
+    if (it.type === 'task') {
+      return { title, module_id, notes: it.notes || null, due_date: isDate(it.date) ? it.date : null, priority: [1, 2, 3].includes(it.priority) ? it.priority : 2 };
+    }
+    if (it.type === 'study') {
+      return { title, module_id, planned_date: isDate(it.date) ? it.date : today, duration_min: Number.isInteger(it.duration_min) && it.duration_min > 0 ? it.duration_min : null };
+    }
+    const date = isDate(it.date) ? it.date : today;
+    const toD = isDate(it.end_date) ? it.end_date : date;
+    const allDay = !!it.all_day || !isTime(it.start_time);
+    let start, end;
+    if (allDay) { start = new Date(`${date}T00:00`); end = new Date(`${toD}T23:59`); }
+    else {
+      start = new Date(`${date}T${it.start_time.padStart(5, '0')}`);
+      end = isTime(it.end_time) ? new Date(`${toD}T${it.end_time.padStart(5, '0')}`) : null;
+      if (end && end < start) end = null;
+    }
+    return { title, module_id, kind: KIND_ICON[it.kind] ? it.kind : 'termin', start_at: start.toISOString(), end_at: end ? end.toISOString() : null, all_day: allDay, location: it.location || null };
+  }
+
+  function describe(type, row) {
+    const d = s => new Date(s.length === 10 ? s + 'T12:00' : s).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric' });
+    const t = s => new Date(s).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+    if (type === 'task') return row.due_date ? 'Aufgabe, bis ' + d(row.due_date) : 'Aufgabe';
+    if (type === 'study') return 'Lernplan, ' + d(row.planned_date) + (row.duration_min ? ', ' + row.duration_min + ' min' : '');
+    return d(row.start_at) + (row.all_day ? ', ganztägig' : ', ' + t(row.start_at) + (row.end_at ? '–' + t(row.end_at) : '')) + (row.location ? ', ' + row.location : '');
+  }
+
+  function open() {
+    const A = window.OrganizerApp;
+    if (!A) return;
+    const { el, S } = A;
+    const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let rec = null;
+
+    const input = el('textarea', { rows: 3, class: 'ai-input', placeholder: 'z. B. „Morgen 14 Uhr Zahnarzt und bis Freitag Übungsblatt Mathe abgeben“', 'aria-label': 'Was soll eingetragen werden?' });
+    const status = el('p', { class: 'ai-status' });
+    const list = el('div', { class: 'ai-list' });
+    const goBtn = el('button', { class: 'btn', type: 'submit' }, '✨ Eintragen');
+    const micBtn = Rec ? el('button', { class: 'btn sec ai-mic', type: 'button', onclick: toggleMic, 'aria-label': 'Sprechen' }, '🎤 Sprechen') : null;
+    const hint = Rec ? null : el('p', { class: 'ai-hint' }, 'Tipp zum Sprechen auf das Mikrofon deiner Tastatur.');
+    const form = el('form', { onsubmit: e => { e.preventDefault(); run(); } },
+      input, hint,
+      el('div', { class: 'modal-actions' }, goBtn, micBtn, el('span', { class: 'spacer' }), el('button', { class: 'ghost', type: 'button', onclick: close }, 'Schließen')),
+      status, list);
+    const bg = el('div', { class: 'modal-bg', onmousedown: e => { if (e.target === bg) close(); } },
+      el('div', { class: 'modal ai-modal', role: 'dialog', 'aria-modal': 'true' }, el('h2', {}, '✨ Mit KI eintragen'), form));
+    const onKey = e => {
+      if (e.key === 'Escape') close();
+      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && document.activeElement === input) { e.preventDefault(); run(); }
+    };
+    document.addEventListener('keydown', onKey);
+    document.body.append(bg);
+    setTimeout(() => input.focus(), 30);
+
+    function close() { stopMic(); document.removeEventListener('keydown', onKey); bg.remove(); }
+
+    function stopMic() { if (rec) { try { rec.stop(); } catch (e) { /* egal */ } } }
+    function toggleMic() {
+      if (rec) { stopMic(); return; }
+      rec = new Rec();
+      rec.lang = 'de-DE'; rec.interimResults = true; rec.continuous = false;
+      const before = input.value.trim();
+      rec.onresult = ev => {
+        let txt = '';
+        for (let i = 0; i < ev.results.length; i++) txt += ev.results[i][0].transcript;
+        input.value = (before ? before + ' ' : '') + txt;
+      };
+      rec.onerror = ev => { status.textContent = ev.error === 'not-allowed' ? 'Mikrofon nicht erlaubt. Bitte im Browser freigeben oder tippen.' : 'Spracherkennung: ' + ev.error; };
+      rec.onend = () => { rec = null; micBtn.textContent = '🎤 Sprechen'; micBtn.classList.remove('rec'); if (input.value.trim() && input.value.trim() !== before) run(); };
+      micBtn.textContent = '⏹ Stopp'; micBtn.classList.add('rec');
+      status.textContent = 'Ich höre zu …';
+      rec.start();
+    }
+
+    async function run() {
+      const text = input.value.trim();
+      if (!text || goBtn.disabled) return;
+      stopMic();
+      goBtn.disabled = true; input.disabled = true;
+      status.className = 'ai-status'; status.textContent = 'Die KI denkt nach …';
+      const now = new Date();
+      const today = A.todayS();
+      try {
+        const { data, error } = await A.sb.functions.invoke('ai-parse', {
+          body: { text, today, weekday: WEEKDAYS[now.getDay()], now: pad(now.getHours()) + ':' + pad(now.getMinutes()), modules: S.data.modules.map(m => ({ id: m.id, name: m.name })) }
+        });
+        if (error) {
+          let msg = error.message;
+          try { const j = await error.context.json(); if (j && j.error) msg = j.error; } catch (e) { /* keine JSON-Antwort */ }
+          throw new Error(msg);
+        }
+        const items = (data && data.items) || [];
+        if (!items.length) { status.textContent = 'Ich habe darin nichts zum Eintragen gefunden. Versuch es etwas genauer.'; return; }
+        let ok = 0;
+        for (const it of items) {
+          const type = TABLE[it.type] ? it.type : 'task';
+          const row = await A.dbInsert(TABLE[type], toRow(it, today));
+          if (!row) continue;
+          ok++;
+          list.append(resultRow(type, row));
+        }
+        status.textContent = ok ? (ok === 1 ? '1 Eintrag gespeichert:' : ok + ' Einträge gespeichert:') : 'Speichern hat nicht geklappt.';
+        if (ok) { input.value = ''; A.toast(ok === 1 ? 'Eingetragen' : ok + ' Einträge eingetragen', 'ok'); }
+      } catch (err) {
+        console.error(err);
+        status.className = 'ai-status err';
+        status.textContent = err.message || String(err);
+      } finally {
+        goBtn.disabled = false; input.disabled = false;
+      }
+    }
+
+    function resultRow(type, row) {
+      const icon = type === 'event' ? (KIND_ICON[row.kind] || ICON.event) : ICON[type];
+      const m = row.module_id ? S.data.modules.find(x => x.id === row.module_id) : null;
+      const undo = el('button', { class: 'ghost ai-undo', type: 'button', onclick: async () => {
+        undo.disabled = true;
+        if (await A.dbDelete(TABLE[type], row.id)) { line.classList.add('undone'); undo.textContent = 'Entfernt'; }
+        else undo.disabled = false;
+      } }, 'Rückgängig');
+      const line = el('div', { class: 'ai-item' },
+        el('span', { class: 'ai-ic' }, icon),
+        el('div', { class: 'ai-txt' },
+          el('b', {}, row.title),
+          el('small', {}, describe(type, row), m ? el('span', { class: 'chip', style: `--c:${m.color || '#888'}` }, el('i'), m.name) : null)),
+        undo);
+      return line;
+    }
+  }
+
+  window.OrganizerAI = { open };
+})();

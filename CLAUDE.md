@@ -5,7 +5,7 @@ Persönlicher Organizer von Tim (Student, Werkstudent). Aufgaben, Kalender, Noti
 ## Aufbau
 
 - Reine Web-App ohne Build-Schritt: `index.html`, `app.js`, `style.css`, `config.js`, `manifest.json`, Icons. Kein Framework, kein Bundler.
-- `app.js` baut die Oberfläche mit einer kleinen Hilfsfunktion `el()` (kein innerHTML mit Nutzerdaten). Sieben Ansichten: Heute, Aufgaben, Kalender, Notizen, Lernplan, Dateien, Module. Navigation über `#hash`.
+- `app.js` baut die Oberfläche mit einer kleinen Hilfsfunktion `el()` (kein innerHTML mit Nutzerdaten). Ansichten: Heute, Kalender, To-Do (#aufgaben), Klausuren, Module (mit Unterseite #module/<id>/<reiter>), Notizen, Lernplan, Mehr. Navigation über `#hash`.
 - Supabase-Client kommt per CDN (`@supabase/supabase-js@2`). Zugangsdaten stehen in `config.js` (Project URL und Publishable Key, beides darf öffentlich sein). Den Secret Key niemals ins Repository.
 - Live-Sync zwischen Geräten über Supabase Realtime (`postgres_changes`), zusätzlich Neuladen beim Zurückkehren in die App.
 
@@ -13,12 +13,12 @@ Persönlicher Organizer von Tim (Student, Werkstudent). Aufgaben, Kalender, Noti
 
 Tabellen in `public`, alle mit `user_id uuid default auth.uid()` und Row Level Security (Policy "own rows": nur eigene Zeilen):
 
-- `modules` (name, color, notebooklm_url)
+- `modules` (name, color, notebooklm_url, file_categories text[] = Unterlagen-Kategorien des Moduls, Standard Skripte/Übungsaufgaben/Probeklausuren)
 - `tasks` (module_id, title, notes, due_date, priority 1 hoch / 2 normal / 3 niedrig, done)
 - `events` (module_id, title, kind termin|vorlesung|abgabe|klausur, start_at timestamptz, end_at, all_day, location). Klausur und Abgabe gelten als wichtig und erscheinen im Reiter „Klausuren“.
 - `notes` (module_id, title, content, updated_at)
 - `study_items` (module_id, title, planned_date, duration_min, done)
-- `files` (module_id, name, category skript|uebung|sonstiges, storage_path, size_bytes, mime_type)
+- `files` (module_id, name, category = freier Kategoriename, Standard "Sonstiges", storage_path, size_bytes, mime_type). Dateien gibt es nur noch als „Unterlagen“ in der Modulseite (#module/<id>/unterlagen), kein eigener Menüpunkt.
 
 Dateien liegen im privaten Storage-Bucket `uni-files`, Pfad `<user_id>/<uuid>-<name>`, mit Policy auf den eigenen Ordner.
 
