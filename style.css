@@ -487,6 +487,23 @@ main { padding-top: 28px; }
 @media (max-width: 760px) {
   :root[data-theme=dark] .nav-item.active { background: var(--rail-on); }
 }
+
+/* Handy: Leiste Kalender · To-Do · [Heute] · Module · Mehr, Heute als runder Knopf in der Mitte */
+@media (max-width: 760px) {
+  .nav-item[data-v=kalender] { order: 1; }
+  .nav-item[data-v=aufgaben] { order: 2; }
+  .nav-item[data-v=heute] { order: 3; }
+  .nav-item[data-v=module] { order: 4; }
+  .nav-item[data-v=mehr] { order: 5; }
+  .nav-item[data-v=heute] .ic { width: 50px; height: 50px; margin: -20px auto 2px; border-radius: 50%; display: grid; place-items: center;
+    background: var(--acc); color: #fff; box-shadow: 0 6px 16px rgba(79,70,229,.35); border: 4px solid var(--bg); box-sizing: border-box; }
+  .nav-item[data-v=heute].active { background: transparent; color: var(--fg); }
+  .nav-item[data-v=heute].active .ic { color: #fff; }
+  .fab { display: none; }
+}
+.new-bar { grid-column: 1 / -1; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; border: 1px dashed var(--line); border-radius: 16px;
+  background: var(--card); color: var(--mut); font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
+.new-bar .nb-plus { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--acc); color: #fff; flex: none; }
 @media (max-width: 760px) and (prefers-color-scheme: dark) {
   :root:not([data-theme=light]) .nav-item.active { background: var(--rail-on); }
 }

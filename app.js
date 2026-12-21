@@ -602,6 +602,8 @@
       el('div', { class: 'big' }, tasks.length),
       el('div', { class: 'sub' + (overdue ? ' red' : '') }, overdue ? overdue + ' überfällig' : tasks.length ? 'für heute' : 'alles erledigt'));
     return el('div', { class: 'bento' },
+      el('button', { class: 'new-bar only-mobile', onclick: openAddMenu },
+        el('span', { class: 'nb-plus' }, icon('plus', 18)), el('span', {}, 'Neu: Aufgabe, Termin, Notiz …')),
       hero, examTile, openTile,
       tile('wide', 'Diese Woche', 'kalender', weekStrip(t)),
       window.OrganizerTravel ? window.OrganizerTravel.tile() : null,
@@ -1131,8 +1133,8 @@
     { id: 'heute', label: 'Heute', icon: 'heute', fn: viewHeute, main: true },
     { id: 'kalender', label: 'Kalender', icon: 'kalender', fn: viewKalender, main: true },
     { id: 'aufgaben', label: 'To-Do', icon: 'aufgaben', fn: viewAufgaben, main: true },
-    { id: 'klausuren', label: 'Klausuren', icon: 'klausuren', fn: viewKlausuren, main: true },
-    { id: 'module', label: 'Module', icon: 'module', fn: viewModule },
+    { id: 'module', label: 'Module', icon: 'module', fn: viewModule, main: true },
+    { id: 'klausuren', label: 'Klausuren', icon: 'klausuren', fn: viewKlausuren },
     { id: 'notizen', label: 'Notizen', icon: 'notizen', fn: viewNotizen, hidden: true },
     { id: 'lernplan', label: 'Lernplan', icon: 'lernplan', fn: viewLernplan },
     { id: 'mehr', label: 'Mehr', icon: 'mehr', fn: viewMehr }
