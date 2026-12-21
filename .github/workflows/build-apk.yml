@@ -47,6 +47,7 @@ jobs:
           npm init -y
           npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
           npx cap add android
+          npx --yes @capacitor/assets@3 generate --android --iconBackgroundColor "#1e1b4b" --iconBackgroundColorDark "#1e1b4b"
           npx cap sync android
 
       - name: APK bauen
