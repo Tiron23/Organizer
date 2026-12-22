@@ -1,6 +1,6 @@
 // Supabase Edge Function "ligainsider-ausfaelle"
 // Liest einmal am Tag die Seite "Verletzungen & Sperren" von ligainsider.de (alle Bundesliga-Vereine),
-// vergleicht sie mit dem letzten Stand von einem früheren Tag und lässt Claude eine kurze Zusammenfassung schreiben.
+// vergleicht sie mit dem letzten Stand von einem früheren Tag und lässt Claude die NEUEN Ausfälle kurz zusammenfassen.
 // Ergebnis: eine Zeile pro Tag in der Tabelle injury_reports. Die Kachel „Ausfälle“ (ausfaelle.js) liest daraus.
 // Aufruf 1: pg_cron um 5 und 6 Uhr UTC mit Header x-cron-token; läuft nur, wenn es in Berlin 7 Uhr ist.
 // Mit {"force": true} im Body (nur mit Token) läuft er sofort, zum Testen.
@@ -73,23 +73,26 @@ function diff(prev: Player[], cur: Player[]) {
 
 const line = (p: Player) => `- ${p.name} (${p.club}): ${p.type}${p.reason ? ", " + p.reason : ""}${p.news ? ", News: " + p.news : ""}${p.since ? ", fehlt seit " + p.since : ""}`;
 
-async function summarize(apiKey: string, cur: Player[], d: ReturnType<typeof diff>, firstRun: boolean): Promise<string | null> {
+// Neu heißt: heute neu auf der Liste, oder die Art des Ausfalls hat sich geändert (z. B. angeschlagen -> verletzt),
+// außer wenn es nur ins Aufbautraining geht (das ist eher eine gute Nachricht).
+function fresh(d: ReturnType<typeof diff>): Player[] {
+  const worse = d.changed.filter((p) => p.type !== p.before!.type && !/aufbau/i.test(p.type));
+  return [...d.added, ...worse.map(({ before: _b, ...p }) => p)];
+}
+
+async function summarize(apiKey: string, list: Player[]): Promise<string | null> {
   const client = new Anthropic({ apiKey });
-  const text = firstRun
-    ? `Erster Lauf, es gibt noch keinen Vergleich. Aktuelle Ausfälle der Bundesliga:\n${cur.map(line).join("\n")}`
-    : `Neu ausgefallen:\n${d.added.map(line).join("\n") || "(niemand)"}\n\nWieder dabei (stehen nicht mehr auf der Liste):\n${d.back.map((p) => `- ${p.name} (${p.club}), vorher: ${p.type}${p.reason ? ", " + p.reason : ""}`).join("\n") || "(niemand)"}\n\nStatus geändert:\n${d.changed.map((p) => line(p) + ` (vorher: ${p.before!.type}${p.before!.reason ? ", " + p.before!.reason : ""}${p.before!.news ? ", " + p.before!.news : ""})`).join("\n") || "(niemand)"}\n\nInsgesamt fallen aktuell ${cur.length} Spieler aus.`;
   const msg = await client.messages.create({
     model: "claude-haiku-5-5",
-    max_tokens: 1500,
+    max_tokens: 1000,
     output_config: {
       effort: "low",
       format: { type: "json_schema", schema: { type: "object", additionalProperties: false, required: ["summary"], properties: { summary: { type: "string" } } } },
     },
-    system: `Du schreibst für Tim, der Kickbase (Fantasy-Fußball) spielt, eine kurze Morgen-Zusammenfassung der Bundesliga-Ausfälle (Daten von ligainsider.de).
-Schreibe auf Deutsch, locker und knapp, höchstens 3 kurze Sätze, ohne Aufzählungszeichen und ohne Markdown.
-Nenne zuerst die wichtigsten Neuigkeiten (neue Verletzungen und Sperren, Rückkehrer), bekannte Stammspieler vor Ersatzspielern.
-Erfinde nichts, was nicht in den Daten steht (keine Ausfallzeiten raten). Wenn sich nichts geändert hat, sag das in einem Satz.`,
-    messages: [{ role: "user", content: text }],
+    system: `Du schreibst für Tim, der Kickbase (Fantasy-Fußball) spielt, eine sehr kurze Morgen-Meldung zu den NEUEN Bundesliga-Ausfällen von heute (Daten von ligainsider.de).
+Auf Deutsch, locker, höchstens 2 kurze Sätze, ohne Aufzählungszeichen und ohne Markdown. Bekannte Stammspieler zuerst.
+Erfinde nichts, was nicht in den Daten steht (keine Ausfallzeiten raten).`,
+    messages: [{ role: "user", content: `Neu seit gestern:\n${list.map(line).join("\n")}` }],
   } as Anthropic.MessageCreateParamsNonStreaming);
   if (msg.stop_reason !== "end_turn") return null;
   const out = msg.content.find((b) => b.type === "text");
@@ -146,15 +149,16 @@ Deno.serve(async (req) => {
   const firstRun = !prevRow;
   const d = diff((prevRow?.players as Player[]) || [], players);
 
+  const neu = firstRun ? [] : fresh(d);
   let summary: string | null = null;
   const apiKey = Deno.env.get("ANTHROPIC_API_KEY");
-  if (apiKey) {
-    try { summary = await summarize(apiKey, players, d, firstRun); } catch (e) { console.error("Claude:", e); }
+  if (apiKey && neu.length) {
+    try { summary = await summarize(apiKey, neu); } catch (e) { console.error("Claude:", e); }
   }
 
   const row = {
     report_date: now.date, updated_at: new Date().toISOString(), players,
-    new_players: firstRun ? [] : d.added, back_players: firstRun ? [] : d.back, changed_players: firstRun ? [] : d.changed,
+    new_players: neu, back_players: firstRun ? [] : d.back, changed_players: firstRun ? [] : d.changed,
     summary, first_run: firstRun,
   };
   const { error } = await db.from("injury_reports").upsert(row, { onConflict: "report_date" });

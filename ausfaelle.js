@@ -1,11 +1,11 @@
 'use strict';
-/* Kachel „Ausfälle“ auf der Heute-Seite: verletzte und gesperrte Bundesliga-Spieler (für Kickbase).
+/* Kachel „Ausfälle“ auf der Heute-Seite: neue Verletzungen und Sperren in der Bundesliga (für Kickbase).
    Die Supabase-Funktion "ligainsider-ausfaelle" liest jeden Morgen um 7 Uhr ligainsider.de,
    vergleicht mit dem Vortag und speichert eine KI-Zusammenfassung in der Tabelle injury_reports.
    Diese Datei liest nur die neueste Zeile und zeigt sie an. */
 (function () {
   const RELOAD_MS = 10 * 60000;
-  const A_ = { report: null, error: null, loading: false, refreshing: false, at: 0, open: false, node: null };
+  const A_ = { report: null, error: null, loading: false, refreshing: false, at: 0, node: null };
 
   const pad = n => String(n).padStart(2, '0');
   function stamp(r) {
@@ -64,19 +64,14 @@
   }
 
   /* ---------- Darstellung ---------- */
-  function playerEl(el, p, extra, opt) {
-    opt = opt || {};
+  function playerEl(el, p, extra) {
     const what = [p.type, p.reason].filter(Boolean).join(': ');
-    return el('div', { class: 'au-p k-' + (opt.back ? 'back' : kindClass(p.type)) },
+    return el('div', { class: 'au-p k-' + kindClass(p.type) },
       el('i', { class: 'au-dot', title: p.type }),
       el('div', { class: 'au-txt' },
         el('div', {}, el('a', { href: p.newsUrl || p.url, target: '_blank', rel: 'noopener' }, el('b', {}, p.name)),
-          opt.noClub ? null : el('span', { class: 'au-club' }, ' · ' + p.club)),
+          el('span', { class: 'au-club' }, ' · ' + p.club)),
         el('div', { class: 'au-sub' }, extra || [what, p.news && p.news !== p.reason ? p.news : ''].filter(Boolean).join(' · ') + (p.since ? ' · seit ' + p.since : ''))));
-  }
-  function group(el, title, cls, list, fn) {
-    if (!list || !list.length) return null;
-    return [el('div', { class: 'group-title au-gt ' + cls }, title + ' (' + list.length + ')'), list.map(fn)];
   }
   function build() {
     const A = window.OrganizerApp, el = A.el;
@@ -86,19 +81,12 @@
     if (A_.error && !r) body = el('p', { class: 'hint tv-err' }, A_.error);
     else if (!r) body = el('p', { class: 'hint' }, A_.loading ? 'Lade Ausfälle …' : 'Noch keine Daten. Die erste Übersicht kommt morgen um 7 Uhr, oder tippe auf ↻.');
     else {
-      const all = r.players || [];
-      const byClub = {};
-      all.forEach(p => { (byClub[p.club] = byClub[p.club] || []).push(p); });
+      const neu = r.new_players || [];
       body = [
-        el('div', { class: 'au-meta' }, 'Stand ' + stamp(r) + ' · ' + all.length + ' Ausfälle', el('a', { href: 'https://www.ligainsider.de/bundesliga/verletzte-und-gesperrte-spieler/', target: '_blank', rel: 'noopener' }, 'Ligainsider')),
-        r.summary ? el('p', { class: 'au-sum' }, r.summary) : null,
-        group(el, 'Neu', 'red', r.new_players, p => playerEl(el, p)),
-        group(el, 'Wieder dabei', 'green', r.back_players, p => playerEl(el, p, 'Nicht mehr auf der Liste (vorher ' + p.type + (p.reason ? ': ' + p.reason : '') + ')', { back: true })),
-        group(el, 'Geändert', '', r.changed_players, p => playerEl(el, p)),
-        !r.first_run && !(r.new_players || []).length && !(r.back_players || []).length && !(r.changed_players || []).length
-          ? el('p', { class: 'hint' }, 'Seit gestern keine Änderungen.') : null,
-        el('button', { class: 'au-toggle', onclick: () => { A_.open = !A_.open; redraw(); } }, A_.open ? 'Liste ausblenden' : 'Alle Ausfälle nach Verein'),
-        A_.open ? Object.keys(byClub).map(c => [el('div', { class: 'group-title au-gt' }, c), byClub[c].map(p => playerEl(el, p, null, { noClub: true }))]) : null
+        el('div', { class: 'au-meta' }, 'Stand ' + stamp(r), el('a', { href: 'https://www.ligainsider.de/bundesliga/verletzte-und-gesperrte-spieler/', target: '_blank', rel: 'noopener' }, 'Ligainsider')),
+        r.first_run ? el('p', { class: 'hint' }, 'Ab morgen früh siehst du hier, wer neu ausfällt.')
+          : neu.length ? [r.summary ? el('p', { class: 'au-sum' }, r.summary) : null, neu.map(p => playerEl(el, p))]
+          : el('p', { class: 'hint' }, 'Heute keine neuen Ausfälle.')
       ];
     }
     return el('section', { class: 'tile wide au' },
