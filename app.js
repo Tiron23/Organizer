@@ -579,8 +579,6 @@
       el('div', { class: 'big' }, tasks.length),
       el('div', { class: 'sub' + (overdue ? ' red' : '') }, overdue ? overdue + ' überfällig' : tasks.length ? 'für heute' : 'alles erledigt'));
     return el('div', { class: 'bento' },
-      el('button', { class: 'new-bar only-mobile', onclick: openAddMenu },
-        el('span', { class: 'nb-plus' }, icon('plus', 18)), el('span', {}, 'Neu: Aufgabe, Termin, Notiz …')),
       el('div', { class: 'bcol' },
         dayTile,
         tile('study-tile', 'Lernplan heute', 'lernplan',

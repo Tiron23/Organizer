@@ -499,7 +499,6 @@ main { padding-top: 28px; }
     background: var(--acc); color: #fff; box-shadow: 0 6px 16px rgba(79,70,229,.35); border: 4px solid var(--bg); box-sizing: border-box; }
   .nav-item[data-v=heute].active { background: transparent; color: var(--fg); }
   .nav-item[data-v=heute].active .ic { color: #fff; }
-  .fab { display: none; }
 }
 .new-bar { grid-column: 1 / -1; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; border: 1px dashed var(--line); border-radius: 16px;
   background: var(--card); color: var(--mut); font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
