@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="@drawable/widget_bg"
+    android:padding="14dp">
+
+    <TextView android:id="@+id/header" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="Heute" android:textColor="#A5B4FC" android:textSize="12sp" android:textStyle="bold" android:letterSpacing="0.05" />
+
+    <TextView android:id="@+id/event_when" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:paddingTop="4dp" android:textColor="#C7D2FE" android:textSize="12sp" android:maxLines="1" android:ellipsize="end" />
+    <TextView android:id="@+id/event_title" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:textColor="#FFFFFF" android:textSize="16sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end" />
+
+    <ImageView android:layout_width="match_parent" android:layout_height="1dp" android:contentDescription="@null" android:layout_marginTop="8dp" android:layout_marginBottom="4dp" android:background="#33FFFFFF" />
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+        <LinearLayout android:id="@+id/task_row1" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:paddingTop="3dp" android:visibility="gone">
+            <TextView android:id="@+id/task_dot1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="●" android:textSize="12sp" android:textColor="#A5B4FC" android:paddingEnd="8dp" />
+            <TextView android:id="@+id/task_title1" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:textColor="#FFFFFF" android:textSize="14sp" android:maxLines="1" android:ellipsize="end" />
+            <TextView android:id="@+id/task_meta1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#FCA5A5" android:textSize="12sp" android:paddingStart="6dp" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/task_row2" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:paddingTop="3dp" android:visibility="gone">
+            <TextView android:id="@+id/task_dot2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="●" android:textSize="12sp" android:textColor="#A5B4FC" android:paddingEnd="8dp" />
+            <TextView android:id="@+id/task_title2" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:textColor="#FFFFFF" android:textSize="14sp" android:maxLines="1" android:ellipsize="end" />
+            <TextView android:id="@+id/task_meta2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#FCA5A5" android:textSize="12sp" android:paddingStart="6dp" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/task_row3" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:paddingTop="3dp" android:visibility="gone">
+            <TextView android:id="@+id/task_dot3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="●" android:textSize="12sp" android:textColor="#A5B4FC" android:paddingEnd="8dp" />
+            <TextView android:id="@+id/task_title3" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:textColor="#FFFFFF" android:textSize="14sp" android:maxLines="1" android:ellipsize="end" />
+            <TextView android:id="@+id/task_meta3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#FCA5A5" android:textSize="12sp" android:paddingStart="6dp" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/task_row4" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:paddingTop="3dp" android:visibility="gone">
+            <TextView android:id="@+id/task_dot4" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="●" android:textSize="12sp" android:textColor="#A5B4FC" android:paddingEnd="8dp" />
+            <TextView android:id="@+id/task_title4" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:textColor="#FFFFFF" android:textSize="14sp" android:maxLines="1" android:ellipsize="end" />
+            <TextView android:id="@+id/task_meta4" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#FCA5A5" android:textSize="12sp" android:paddingStart="6dp" />
+        </LinearLayout>
+        <TextView android:id="@+id/task_more" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:paddingTop="3dp" android:textColor="#A5B4FC" android:textSize="12sp" android:visibility="gone" />
+    </LinearLayout>
+</LinearLayout>

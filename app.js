@@ -1154,6 +1154,7 @@
   }
   function render() {
     if (!S.user || !$('#view')) return;
+    if (window.organizerWidgetSync) window.organizerWidgetSync(S.data); // Android-Widget, siehe widget-sync.js
     const v = VIEWS.find(x => x.id === S.view) || VIEWS[0];
     document.querySelectorAll('.nav-item').forEach(a => a.classList.toggle('active', a.dataset.v === v.id || (a.dataset.v === 'mehr' && !v.main) || (v.id === 'notizen' && a.dataset.v === 'module')));
     const md = v.id === 'module' && S.modSel && mod(S.modSel);
@@ -1207,6 +1208,7 @@
     $('#app').replaceChildren(el('div', { class: 'login' }, el('h1', { class: 'login-brand' }, el('img', { src: 'icon.svg', alt: '', width: 44, height: 44 }), 'Organizer'), el('p', {}, 'Aufgaben, Kalender, Notizen und Uni an einem Ort.'), form));
   }
   async function logout() {
+    if (window.organizerWidgetClear) window.organizerWidgetClear();
     await sb.auth.signOut();
   }
 

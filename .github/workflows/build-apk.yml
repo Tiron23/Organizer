@@ -54,6 +54,11 @@ jobs:
           # Standort für die Kachel „Unterwegs“ (Vorschlag der passenden Strecke, „Von hier“)
           sed -i 's#<uses-permission android:name="android.permission.INTERNET" />#&\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />#' android/app/src/main/AndroidManifest.xml
           grep -q ACCESS_FINE_LOCATION android/app/src/main/AndroidManifest.xml
+          # Startbildschirm-Widget (heutige Aufgaben, nächster Termin), Quellen in android-widget/
+          cp -r android-widget/res/. android/app/src/main/res/
+          cp android-widget/java/app/organizer/mobile/*.java android/app/src/main/java/app/organizer/mobile/
+          sed -i 's#</application>#    <receiver android:name=".TodayWidget" android:exported="false">\n            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>\n            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_today_info" />\n        </receiver>\n    </application>#' android/app/src/main/AndroidManifest.xml
+          grep -q TodayWidget android/app/src/main/AndroidManifest.xml
           npx --yes @capacitor/assets@3 generate --android --iconBackgroundColor "#1e1b4b" --iconBackgroundColorDark "#1e1b4b"
           npx cap sync android
 
