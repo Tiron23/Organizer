@@ -59,6 +59,9 @@ jobs:
           cp android-widget/java/app/organizer/mobile/*.java android/app/src/main/java/app/organizer/mobile/
           sed -i 's#</application>#    <receiver android:name=".TodayWidget" android:exported="false">\n            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>\n            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_today_info" />\n        </receiver>\n    </application>#' android/app/src/main/AndroidManifest.xml
           grep -q TodayWidget android/app/src/main/AndroidManifest.xml
+          # Zweites Widget (nächste Verbindung ab Standort) mit dem Fenster, das beim Antippen den Standort holt
+          sed -i '/<\/application>/e cat android-widget/manifest-rmv.xml' android/app/src/main/AndroidManifest.xml
+          grep -q RmvLocateActivity android/app/src/main/AndroidManifest.xml
           npx --yes @capacitor/assets@3 generate --android --iconBackgroundColor "#1d4ed8" --iconBackgroundColorDark "#1d4ed8"
           npx cap sync android
 

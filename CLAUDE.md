@@ -42,7 +42,7 @@ Wichtig:
 - NotebookLM nur als Link pro Modul, keine Einbettung.
 - Familien-Freigaben (geteilte Pläne, mehrere Nutzer) vorerst nicht. Datenmodell trägt es später (eigene Freigabe-Tabelle, Policies erweitern).
 - Ein KI-Button in der App, der Sprache in Termine verwandelt, ist offen. Er bräuchte einen API-Schlüssel (kostenpflichtig, getrennt vom Abo) und eine Supabase Edge Function, damit der Schlüssel nicht in der App liegt. Tim wollte zuerst die Kosten wissen und ein Ausgabenlimit. Einfachere Alternative: Eingabefeld mit festem Muster ohne KI.
-- Ein Android-Widget (heutige Aufgaben und nächster Termin) ist geplant. Offen ist, ob es live auf die Datenbank zugreifen kann.
+- Zwei Android-Widgets, Quellen in `android-widget/`, eingebaut durch `build-apk.yml`. `TodayWidget` (Termine und Aufgaben) liest nur den Schnappschuss, den `widget-sync.js` ablegt. `RmvWidget` (nächste Verbindung von hier nach Hause, Frankfurt West, Riedberg, Westend) fragt selbst die Edge Function `rmv-widget` ab, die an `rmv-trip` weiterreicht. Kein Supabase-Login im Widget, sonst stört es die Anmeldung der App: Die App holt stattdessen einen eigenen Zugang, der nur Verbindungen abrufen darf. Den Standort holt das RMV-Widget nur beim Antippen (`RmvLocateActivity`), so von Tim gewünscht.
 
 ## Nächste Schritte
 

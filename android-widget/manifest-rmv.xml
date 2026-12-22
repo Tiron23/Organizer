@@ -1,0 +1,6 @@
+        <receiver android:name=".RmvWidget" android:label="@string/rmv_widget_label" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_rmv_info" />
+        </receiver>
+        <activity android:name=".RmvLocateActivity" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:taskAffinity="" android:excludeFromRecents="true" android:configChanges="orientation|screenSize|uiMode" />

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rmv_widget_label">Nächste Verbindung</string>
+    <string name="rmv_widget_desc">Von hier nach Hause, Frankfurt West, Riedberg oder Westend, mit Verspätungen</string>
+    <string name="rmv_refresh">Aktualisieren</string>
+</resources>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="rmv_bg">#F71A1C24</color>
+    <color name="rmv_fg">#F3F4F8</color>
+    <color name="rmv_mut">#A0A5B8</color>
+    <color name="rmv_btn">#2D303D</color>
+    <color name="rmv_on_fg">#FFFFFF</color>
+    <color name="rmv_acc">#3CC7C1</color>
+    <color name="rmv_late">#FF7B72</color>
+    <color name="rmv_ok">#4CC38A</color>
+</resources>

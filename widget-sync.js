@@ -3,12 +3,14 @@
 // Aufruf aus app.js: window.organizerWidgetSync(S.data) nach dem Laden und nach Änderungen,
 // window.organizerWidgetClear() beim Abmelden.
 (function () {
-  const plugin = () => {
+  const native = name => {
     const Cap = window.Capacitor;
     if (!Cap || !Cap.isNativePlatform || !Cap.isNativePlatform() || !Cap.Plugins) return null;
-    if (!(Cap.PluginHeaders || []).some(x => x.name === 'OrganizerWidget')) return null;
+    const head = (Cap.PluginHeaders || []).find(x => x.name === 'OrganizerWidget');
+    if (!head || !(head.methods || []).some(m => m.name === name)) return null;
     return Cap.Plugins.OrganizerWidget;
   };
+  const plugin = () => native('update');
   const pad = n => String(n).padStart(2, '0');
   const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   let timer = null;
@@ -38,7 +40,26 @@
     return JSON.stringify({ events, tasks });
   }
 
+  // Zugang für das RMV-Widget (nächste Verbindung): Die Funktion rmv-widget stellt ihn aus, er darf nur
+  // Verbindungen abrufen. Einmal pro App-Start erneuern, nach einem Fehler frühestens nach 10 Minuten.
+  let travelNext = 0;
+  async function travelAccess() {
+    const p = native('setTravel');
+    const A = window.OrganizerApp;
+    if (!p || !A || !A.S.user || Date.now() < travelNext) return;
+    travelNext = Date.now() + 6e5;
+    const user = A.S.user;
+    try {
+      const { data, error } = await A.sb.functions.invoke('rmv-widget', { body: { action: 'token' } });
+      if (error || !data || !data.token) throw error || new Error('kein Zugang');
+      if (A.S.user !== user) return; // inzwischen abgemeldet
+      await p.setTravel({ url: window.CONFIG.SUPABASE_URL + '/functions/v1/rmv-widget', token: data.token });
+      travelNext = Infinity;
+    } catch (e) { console.warn('RMV-Widget', e); }
+  }
+
   window.organizerWidgetSync = function (data) {
+    travelAccess();
     if (!plugin() || !data) return;
     clearTimeout(timer);
     timer = setTimeout(() => {
@@ -53,6 +74,7 @@
 
   window.organizerWidgetClear = function () {
     last = '';
+    travelNext = Date.now() + 1e4; // nicht noch während des Abmeldens erneuern
     const p = plugin();
     if (p) p.clear().catch(() => {});
   };
