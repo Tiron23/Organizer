@@ -8,7 +8,7 @@
   const sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_KEY);
 
   /* ---------- Zustand ---------- */
-  const TABLES = ['modules', 'tasks', 'events', 'notes', 'study_items', 'files'];
+  const TABLES = ['modules', 'tasks', 'events', 'notes', 'study_items', 'files', 'flashcards'];
   const BUCKET = 'uni-files';
   const KINDS = {
     termin: { label: 'Termin' },
@@ -224,6 +224,8 @@
   }
   // Für die KI-Eingabe in ai.js
   window.OrganizerApp = { sb, S, el, dbInsert, dbDelete, toast, fail, todayS };
+  // Für die Karteikarten in karten.js
+  Object.assign(window.OrganizerApp, { dbUpdate, upsertLocal, openModal, moduleOptions, icon, render });
   async function toggleDone(table, row, val) {
     row.done = val;
     render();
@@ -504,7 +506,7 @@
         if (m) await dbUpdate('modules', m.id, row); else await dbInsert('modules', row);
       },
       onDelete: m ? () => dbDelete('modules', m.id) : null,
-      deleteConfirm: 'Modul löschen? Aufgaben, Notizen und Dateien bleiben erhalten, verlieren nur die Zuordnung.'
+      deleteConfirm: 'Modul löschen? Aufgaben, Notizen, Karteikarten und Dateien bleiben erhalten, verlieren nur die Zuordnung.'
     });
   }
 
@@ -632,6 +634,7 @@
         el('div', { class: 'meta' }, fmtLong(evStart(first)) + (first.all_day ? '' : ', ' + fmtTime(first.start_at) + ' Uhr'),
           first.location ? el('span', {}, icon('pin', 13), first.location) : null, chip(first.module_id))) : null,
       card('Anstehend', up.length ? up.map(examRow) : hint('Keine Klausuren oder Abgaben eingetragen. Leg oben eine an, oder wähle bei einem Termin den Typ „Klausur“ oder „Abgabe“.')),
+      window.OrganizerKarten ? window.OrganizerKarten.overview() : null,
       past.length ? el('details', { class: 'card' }, el('summary', {}, `Vergangen (${past.length})`), past.map(examRow)) : null);
   }
 
@@ -1016,11 +1019,11 @@
       })) : hint('Lege dein erstes Modul an, zum Beispiel ein Uni-Fach. Dann hat jedes Fach seine eigene Seite mit Übersicht, Unterlagen, Lernplan und Notizen.'));
   }
   function viewModulDetail(m) {
-    const tab = ['uebersicht', 'unterlagen', 'lernplan', 'notizen'].includes(S.modTab) ? S.modTab : 'uebersicht';
+    const tab = ['uebersicht', 'unterlagen', 'karten', 'lernplan', 'notizen'].includes(S.modTab) ? S.modTab : 'uebersicht';
     const docs = S.data.files.filter(f => f.module_id === m.id).length;
     const notes = S.data.notes.filter(n => n.module_id === m.id).length;
-    const tabs = [['uebersicht', 'Übersicht'], ['unterlagen', `Unterlagen (${docs})`], ['lernplan', 'Lernplan'], ['notizen', `Notizen (${notes})`]];
-    const body = tab === 'unterlagen' ? modUnterlagen(m) : tab === 'lernplan' ? modLernplan(m) : tab === 'notizen' ? modNotizen(m) : modUebersicht(m);
+    const tabs = [['uebersicht', 'Übersicht'], ['unterlagen', `Unterlagen (${docs})`], ...(window.OrganizerKarten ? [['karten', `Karten (${window.OrganizerKarten.count(m.id)})`]] : []), ['lernplan', 'Lernplan'], ['notizen', `Notizen (${notes})`]];
+    const body = tab === 'unterlagen' ? modUnterlagen(m) : tab === 'karten' && window.OrganizerKarten ? window.OrganizerKarten.moduleTab(m) : tab === 'lernplan' ? modLernplan(m) : tab === 'notizen' ? modNotizen(m) : modUebersicht(m);
     return el('div', { class: 'mod-detail', style: `--c:${m.color || '#6366f1'}` },
       el('a', { class: 'back-link', href: '#module' }, '‹ Alle Module'),
       el('div', { class: 'mod-head' },

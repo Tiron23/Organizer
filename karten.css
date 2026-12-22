@@ -1,0 +1,39 @@
+/* Karteikarten (karten.js) */
+.kk-open { overflow: hidden; }
+.kk-back { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-line; }
+.kk-box { flex: none; font-size: 12px; color: var(--mut); padding-top: 3px; }
+.kk-make { margin: 0 0 8px; }
+.kk-mod { align-items: center; }
+.kk-mod a.grow { color: inherit; text-decoration: none; }
+.kk-status { margin: 4px 0 10px; font-size: 14px; color: var(--mut); }
+.kk-status:empty { display: none; }
+.kk-status.err { color: var(--danger); }
+.kk-picks { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+.kk-picks .check { margin: 0; }
+.kk-pick { display: flex; gap: 12px; align-items: flex-start; padding: 12px; border: 1px solid var(--line); border-radius: 14px; cursor: pointer; }
+.kk-pick > span { min-width: 0; overflow-wrap: anywhere; }
+.kk-pick b { display: block; margin-bottom: 3px; }
+.kk-pick span span { white-space: pre-line; color: var(--mut); font-size: 14px; }
+.kk-pick:has(input:not(:checked)) > span { opacity: .45; }
+.kk-sticky { position: sticky; bottom: calc(-18px - env(safe-area-inset-bottom)); background: var(--card); padding: 10px 0 calc(18px + env(safe-area-inset-bottom)); margin-bottom: calc(-18px - env(safe-area-inset-bottom)); }
+
+/* Lernansicht über den ganzen Bildschirm */
+.kk-learn { position: fixed; inset: 0; z-index: 55; display: flex; flex-direction: column; background: var(--bg);
+  padding: calc(16px + env(safe-area-inset-top)) max(16px, calc(50vw - 340px)) calc(20px + env(safe-area-inset-bottom)); }
+.kk-top { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.kk-top b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kk-count { color: var(--mut); font-size: 14px; }
+.kk-stage { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 16px; padding-top: 14px; }
+.kk-card { flex: 0 1 440px; min-height: 0; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 22px; overflow-y: auto; cursor: pointer; text-align: center;
+  background: var(--glass); border: 1px solid var(--gborder); border-radius: 26px; box-shadow: var(--gshadow), inset 0 1px 0 var(--ghl); }
+.kk-side, .kk-tip { flex: none; font-size: 13px; color: var(--mut); }
+.kk-q { flex: none; font-size: 15px; color: var(--mut); overflow-wrap: anywhere; }
+.kk-text { margin: auto 0; font-size: 21px; font-weight: 600; line-height: 1.4; white-space: pre-line; overflow-wrap: anywhere; max-width: 100%; }
+.kk-card.open .kk-text { font-size: 19px; font-weight: 500; }
+.kk-answer { flex: none; display: flex; gap: 12px; }
+.kk-answer .btn { flex: 1; padding: 15px; font-size: 17px; }
+.kk-no { background: color-mix(in srgb, var(--danger) 15%, transparent); color: var(--danger); }
+.kk-yes { background: #15803d; color: #fff; }
+.kk-done { text-align: center; }
+.kk-done h2 { margin: 0 0 6px; font-size: 26px; }
+.kk-done p { margin: 0 0 20px; color: var(--mut); }

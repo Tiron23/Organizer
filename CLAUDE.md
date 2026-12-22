@@ -20,6 +20,7 @@ Tabellen in `public`, alle mit `user_id uuid default auth.uid()` und Row Level S
 - `study_items` (module_id, title, planned_date, duration_min, done)
 - `study_sessions` (module_id, study_item_id, started_at, minutes) = gelernte Zeit aus der Pomodoro-Uhr, eine Zeile pro Lernphase. Code in `pomodoro.js` und `pomodoro.css`, die Tabelle steht nicht in TABLES und wird dort selbst geladen.
 - `files` (module_id, name, category = freier Kategoriename, Standard "Sonstiges", storage_path, size_bytes, mime_type). Dateien gibt es nur noch als „Unterlagen“ in der Modulseite (#module/<id>/unterlagen), kein eigener Menüpunkt.
+- `flashcards` (module_id, front, back, box 1 bis 5 = Fach im Karteikasten, due_date = nächste Wiederholung, reviewed_at). Reiter „Karten“ in der Modulseite und Übersicht unter „Klausuren“, Code in `karten.js` und `karten.css`. Die Edge Function `ai-karten` (Claude Haiku) schlägt Karten aus Notizen oder eingefügtem Text vor, gespeichert wird erst nach Auswahl.
 
 Dateien liegen im privaten Storage-Bucket `uni-files`, Pfad `<user_id>/<uuid>-<name>`, mit Policy auf den eigenen Ordner.
 
