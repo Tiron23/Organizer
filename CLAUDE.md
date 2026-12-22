@@ -18,6 +18,7 @@ Tabellen in `public`, alle mit `user_id uuid default auth.uid()` und Row Level S
 - `events` (module_id, title, kind termin|vorlesung|abgabe|klausur, start_at timestamptz, end_at, all_day, location). Klausur und Abgabe gelten als wichtig und erscheinen im Reiter „Klausuren“.
 - `notes` (module_id, title, content, updated_at)
 - `study_items` (module_id, title, planned_date, duration_min, done)
+- `study_sessions` (module_id, study_item_id, started_at, minutes) = gelernte Zeit aus der Pomodoro-Uhr, eine Zeile pro Lernphase. Code in `pomodoro.js` und `pomodoro.css`, die Tabelle steht nicht in TABLES und wird dort selbst geladen.
 - `files` (module_id, name, category = freier Kategoriename, Standard "Sonstiges", storage_path, size_bytes, mime_type). Dateien gibt es nur noch als „Unterlagen“ in der Modulseite (#module/<id>/unterlagen), kein eigener Menüpunkt.
 
 Dateien liegen im privaten Storage-Bucket `uni-files`, Pfad `<user_id>/<uuid>-<name>`, mit Policy auf den eigenen Ordner.

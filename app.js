@@ -380,7 +380,8 @@
         el('div', { class: 'title' }, s.title),
         el('div', { class: 'meta' },
           s.duration_min ? el('span', {}, icon('clock', 13), s.duration_min + ' Min.') : null,
-          chip(s.module_id))));
+          chip(s.module_id))),
+      window.OrganizerPomodoro ? window.OrganizerPomodoro.playButton(s) : null);
   }
   const evStart = e => ymd(new Date(e.start_at));
   const evEnd = e => (e.end_at ? ymd(new Date(e.end_at)) : evStart(e));
@@ -887,6 +888,7 @@
       .map(m => ({ m, st: studyStats(all.filter(x => x.module_id === m.id)) })).filter(x => x.st.total);
     const none = studyStats(all.filter(x => !x.module_id));
     return el('div', {},
+      window.OrganizerPomodoro ? window.OrganizerPomodoro.card() : null,
       card('Gesamtübersicht', [
         el('div', { class: 'big-stats' },
           el('div', {}, el('b', {}, fmtH(st.open)), el('span', {}, 'noch zu lernen')),
@@ -1095,6 +1097,7 @@
     const st = studyStats(items);
     const open = items.filter(x => !x.done), done = items.filter(x => x.done);
     return el('div', {},
+      window.OrganizerPomodoro ? window.OrganizerPomodoro.card(m.id) : null,
       card('Lernstand', [
         el('div', { class: 'big-stats' },
           el('div', {}, el('b', {}, fmtH(st.open)), el('span', {}, 'noch zu lernen')),
