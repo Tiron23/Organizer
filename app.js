@@ -654,6 +654,7 @@
 
   /* ---------- Ansicht: Kalender ---------- */
   const CAL_VIEWS = [['tag', 'Tag'], ['woche', 'Woche'], ['monat', 'Monat']];
+  const holiday = d => window.organizerFeiertag ? window.organizerFeiertag(d) : null; // siehe feiertage.js
   function setCalView(v) {
     S.calView = v;
     S.calMonth = monthStart(S.calSel);
@@ -666,7 +667,7 @@
     const cells = [];
     for (let i = 0; i < 42; i++) {
       const d = addDays(gridStart, i);
-      const ev = eventsOn(d);
+      const ev = eventsOn(d), hol = holiday(d);
       const tk = S.data.tasks.filter(x => !x.done && x.due_date === d);
       const st = S.data.study_items.filter(x => !x.done && x.planned_date === d);
       const items = [
@@ -677,9 +678,9 @@
       ];
       const more = items.length > 3 ? el('span', { class: 'cal-more' }, '+' + (items.length - 3)) : null;
       cells.push(el('button', {
-        class: 'cal-cell' + (d.slice(0, 7) !== m.slice(0, 7) ? ' other' : '') + (d === t ? ' today' : '') + (d === S.calSel ? ' sel' : '') + (ev.some(isImportant) ? ' has-imp' : ''),
-        'aria-label': fmtLong(d), onclick: () => { S.calSel = d; render(); }
-      }, el('span', { class: 'num' }, parse(d).getDate()), el('span', { class: 'cal-items' }, items.slice(0, 3), more)));
+        class: 'cal-cell' + (d.slice(0, 7) !== m.slice(0, 7) ? ' other' : '') + (d === t ? ' today' : '') + (d === S.calSel ? ' sel' : '') + (ev.some(isImportant) ? ' has-imp' : '') + (hol ? ' hol' : ''),
+        'aria-label': fmtLong(d) + (hol ? ', ' + hol : ''), onclick: () => { S.calSel = d; render(); }
+      }, el('span', { class: 'num' }, parse(d).getDate()), el('span', { class: 'cal-items' }, hol ? el('span', { class: 'cal-hol', title: hol }, hol) : null, items.slice(0, 3), more)));
     }
     return el('div', { class: 'cal-grid' },
       ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map(x => el('div', { class: 'cal-dow' }, x)), cells);
@@ -693,7 +694,8 @@
       ...tk.map(x => el('button', { class: 'tg-pill tk', onclick: y => { y.stopPropagation(); editTask(x); } }, '○ ' + x.title)),
       ...st.map(x => el('button', { class: 'tg-pill tk', onclick: y => { y.stopPropagation(); editStudy(x); } }, x.title))
     ];
-    return [items.slice(0, 3), items.length > 3 ? el('span', { class: 'cal-more' }, '+' + (items.length - 3)) : null];
+    const hol = holiday(d);
+    return [hol ? el('span', { class: 'tg-pill hol', title: hol }, hol) : null, items.slice(0, 3), items.length > 3 ? el('span', { class: 'cal-more' }, '+' + (items.length - 3)) : null];
   }
   function timeGrid(days, t) {
     const HH = 48; // Höhe einer Stunde in Pixeln
@@ -731,12 +733,12 @@
         const m = mins(new Date());
         if (m >= h0 * 60 && m <= h1 * 60) now = el('div', { class: 'tg-now', style: `top:${(m - h0 * 60) * HH / 60}px` });
       }
-      return el('div', { class: 'tg-col' + (d === t ? ' today' : '') + (d === S.calSel && days.length > 1 ? ' sel' : ''), style: `height:${hours.length * HH}px;--hh:${HH}px`, onclick: () => { S.calSel = d; render(); } }, blocks, now);
+      return el('div', { class: 'tg-col' + (holiday(d) ? ' hol' : '') + (d === t ? ' today' : '') + (d === S.calSel && days.length > 1 ? ' sel' : ''), style: `height:${hours.length * HH}px;--hh:${HH}px`, onclick: () => { S.calSel = d; render(); } }, blocks, now);
     });
     const one = days.length === 1;
     return el('div', { class: 'tg' + (one ? ' one' : ''), style: `--n:${days.length}` },
       el('div', { class: 'tg-row tg-head' }, el('div'), days.map(d => el('button', {
-        class: 'tg-day' + (d === t ? ' today' : ''), title: one ? '' : 'Tagesansicht',
+        class: 'tg-day' + (holiday(d) ? ' hol' : '') + (d === t ? ' today' : ''), title: one ? '' : 'Tagesansicht',
         onclick: () => { S.calSel = d; if (!one) setCalView('tag'); }
       }, el('span', {}, one ? parse(d).toLocaleDateString('de-DE', { weekday: 'long' }) : wdShort(d)), el('b', {}, parse(d).getDate())))),
       el('div', { class: 'tg-row tg-all' }, el('div', { class: 'tg-lbl' }, 'ganzt.'), days.map(d => el('div', { class: 'tg-allc' }, allDayItems(d)))),
@@ -800,6 +802,7 @@
         body),
       el('section', { class: 'card' },
         el('div', { class: 'card-head' }, el('h2', {}, fmtLong(sel))),
+        holiday(sel) ? el('div', { class: 'hol-note' }, 'Feiertag: ' + holiday(sel)) : null,
         empty ? hint('Nichts eingetragen.') : null,
         evs.map(eventRow),
         tks.length ? [el('div', { class: 'group-title' }, 'Aufgaben fällig'), tks.map(taskRow)] : null,

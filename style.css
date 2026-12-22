@@ -714,3 +714,15 @@ input, textarea, select, [contenteditable], [contenteditable] *, .note-editor, .
 /* KI-Bestätigung: Bereich, in den ein Eintrag kommt (23.12.2026) */
 .ai-item { align-items: flex-start; }
 .ai-item .ai-dest { align-self: flex-start; font-size: 13px; font-weight: 600; padding: 4px 8px; border-radius: 999px; border: 0; background: var(--acc-soft); color: var(--acc); width: auto; max-width: 100%; }
+
+/* Feiertage im Kalender (feiertage.js): grün, weil Rot schon für Klausuren steht */
+:root { --hol: #15803d; }
+:root[data-theme=dark] { --hol: #4ade80; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme=light]) { --hol: #4ade80; } }
+.cal-hol { font-size: 11px; line-height: 1.35; font-weight: 600; color: var(--hol); padding: 0 5px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cal-cell.hol:not(.today) .num, .tg-day.hol:not(.today) b { color: var(--hol); font-weight: 700; }
+.cal-cell.hol:not(.sel) { background: color-mix(in srgb, var(--hol) 9%, transparent); }
+.tg-pill.hol { background: transparent; color: var(--hol); font-weight: 600; cursor: default; }
+.tg-col.hol { background-color: color-mix(in srgb, var(--hol) 6%, transparent); }
+.hol-note { color: var(--hol); font-weight: 600; margin: 2px 0 10px; }
+@media (max-width: 760px) { .cal-hol { display: none; } .tg:not(.one) .tg-pill.hol { white-space: normal; hyphens: auto; overflow-wrap: anywhere; } }
