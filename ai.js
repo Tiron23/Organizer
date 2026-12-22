@@ -39,14 +39,29 @@
     }
     return { title, module_id, kind: KIND_ICON[it.kind] ? it.kind : 'termin', start_at: start.toISOString(), end_at: end ? end.toISOString() : null, all_day: allDay, location: it.location || null };
   }
+  // Wann (und wo) – ohne die Art, die steht im Auswahlfeld daneben
   function describe(it) {
     const d = s => new Date(s + 'T12:00').toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric' });
-    if (it.type === 'task') return 'Aufgabe' + (isDate(it.date) ? ', bis ' + d(it.date) : '');
-    if (it.type === 'study') return 'Lernplan' + (isDate(it.date) ? ', ' + d(it.date) : '') + (it.duration_min ? ', ' + it.duration_min + ' min' : '');
-    const kind = KIND_LABEL[it.kind] || 'Termin';
+    if (it.type === 'task') return isDate(it.date) ? 'bis ' + d(it.date) : 'ohne Datum';
+    if (it.type === 'study') return (isDate(it.date) ? d(it.date) : 'heute') + (it.duration_min ? ', ' + it.duration_min + ' min' : '');
     const allDay = !!it.all_day || !isTime(it.start_time);
-    return kind + (isDate(it.date) ? ', ' + d(it.date) : '') + (isDate(it.end_date) && it.end_date !== it.date ? ' bis ' + d(it.end_date) : '') +
+    return (isDate(it.date) ? d(it.date) : 'heute') + (isDate(it.end_date) && it.end_date !== it.date ? ' bis ' + d(it.end_date) : '') +
       (allDay ? ', ganztägig' : ', ' + it.start_time + (isTime(it.end_time) ? '–' + it.end_time : '') + ' Uhr') + (it.location ? ', ' + it.location : '');
+  }
+  // Wohin ein Eintrag kommt (Bereich in der App); Klausuren und Abgaben stehen zusätzlich im Kalender
+  const DEST = [
+    ['event:termin', '📅 Kalender · Termin'],
+    ['event:vorlesung', '🎓 Kalender · Vorlesung'],
+    ['event:klausur', '📝 Klausuren · Klausur'],
+    ['event:abgabe', '📤 Klausuren · Abgabe'],
+    ['task', '✅ To-Do · Aufgabe'],
+    ['study', '📚 Lernplan · Lerneinheit']
+  ];
+  const destOf = it => it.type === 'event' ? 'event:' + (KIND_ICON[it.kind] ? it.kind : 'termin') : it.type;
+  function setDest(it, v) {
+    const [type, kind] = v.split(':');
+    it.type = type;
+    if (kind) it.kind = kind;
   }
   const iconOf = it => it.type === 'event' ? (KIND_ICON[it.kind] || ICON.event) : ICON[it.type] || ICON.task;
 
@@ -206,10 +221,13 @@
         r.keep = !r.keep; line.classList.toggle('undone', !r.keep); rm.textContent = r.keep ? '✕' : '↺'; rm.title = r.keep ? 'Entfernen' : 'Doch eintragen'; refresh();
       } }, '✕');
       rm.title = 'Entfernen';
+      const when = el('span', {}, describe(r.it));
+      const dest = el('select', { class: 'ai-dest', 'aria-label': 'Wohin', onchange: () => { setDest(r.it, dest.value); when.textContent = describe(r.it); } },
+        DEST.map(([v, l]) => el('option', { value: v }, l)));
+      dest.value = destOf(r.it);
       const line = el('div', { class: 'ai-item' },
-        el('span', { class: 'ai-ic' }, iconOf(r.it)),
-        el('div', { class: 'ai-txt' }, title,
-          el('small', {}, describe(r.it), m ? el('span', { class: 'chip', style: `--c:${m.color || '#888'}` }, el('i'), m.name) : null)),
+        el('div', { class: 'ai-txt' }, dest, title,
+          el('small', {}, when, m ? el('span', { class: 'chip', style: `--c:${m.color || '#888'}` }, el('i'), m.name) : null)),
         rm);
       list.append(line);
     });

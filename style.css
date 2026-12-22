@@ -710,3 +710,7 @@ input, textarea, select, [contenteditable], [contenteditable] *, .note-editor, .
 .ai-modal .ai-heard span { font-weight: 600; }
 .ai-item .ai-title { width: 100%; font-weight: 600; padding: 6px 8px; }
 .ai-item.undone .ai-title { text-decoration: line-through; }
+
+/* KI-Bestätigung: Bereich, in den ein Eintrag kommt (23.12.2026) */
+.ai-item { align-items: flex-start; }
+.ai-item .ai-dest { align-self: flex-start; font-size: 13px; font-weight: 600; padding: 4px 8px; border-radius: 999px; border: 0; background: var(--acc-soft); color: var(--acc); width: auto; max-width: 100%; }
