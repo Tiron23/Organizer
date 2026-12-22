@@ -688,3 +688,6 @@ input:not([type=checkbox]):not([type=color]), select, textarea { background: var
 .more-btn.on { background: var(--sel); color: var(--sel-fg); }
 /* Kalender am PC: Eintragen-Bereich in allen Ansichten rechts daneben, bleibt beim Scrollen stehen (22.12.2026) */
 @media (min-width: 1001px) { .cal-layout.with-side > .card:last-child { position: sticky; top: 20px; } }
+/* Kein Markieren bei langem Drücken, außer in Eingabefeldern (22.12.2026) */
+body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+input, textarea, select, [contenteditable], [contenteditable] *, .note-editor, .note-editor * { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
