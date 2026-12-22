@@ -1,5 +1,5 @@
 'use strict';
-/* Kachel „Ausfälle“ auf der Heute-Seite: neue Verletzungen und Sperren in der Bundesliga (für Kickbase).
+/* Kachel „Kickbase“ auf der Heute-Seite: neue Verletzungen und Sperren in der Bundesliga (für Kickbase).
    Die Supabase-Funktion "ligainsider-ausfaelle" liest jeden Morgen um 7 Uhr ligainsider.de,
    vergleicht mit dem Vortag und speichert eine KI-Zusammenfassung in der Tabelle injury_reports.
    Diese Datei liest nur die neueste Zeile und zeigt sie an. */
@@ -21,11 +21,12 @@
     if (/angeschlagen|fraglich/i.test(type)) return 'doubt';
     return 'hurt';
   }
-  function bandageIcon() {
+  function ballIcon() {
     const t = document.createElement('template');
-    t.innerHTML = '<svg class="svg-ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="8" rx="4" transform="rotate(-45 12 12)"/><path d="M10 10h.01M14 14h.01M10 14h.01M14 10h.01"/></svg>';
+    t.innerHTML = '<svg class="svg-ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5l4.3 3.1-1.6 5h-5.4l-1.6-5z"/><path d="M12 7.5V3.2M16.3 10.6l4.2-1.4M14.7 15.6l2.6 3.6M9.3 15.6l-2.6 3.6M7.7 10.6 3.5 9.2"/></svg>';
     return t.content.firstChild;
   }
+
 
   /* ---------- Daten ---------- */
   async function load() {
@@ -90,7 +91,7 @@
       ];
     }
     return el('section', { class: 'tile wide au' },
-      el('div', { class: 'tile-head' }, bandageIcon(), el('span', {}, 'Ausfälle'), refreshBtn), body);
+      el('div', { class: 'tile-head' }, ballIcon(), el('span', {}, 'Kickbase'), refreshBtn), body);
   }
   function redraw() {
     if (!A_.node || !document.body.contains(A_.node)) return;
