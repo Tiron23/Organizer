@@ -604,9 +604,11 @@
         el('div', { class: 'meta' },
           el('span', {}, fmtShort(d) + (e.all_day ? '' : ', ' + fmtTime(e.start_at) + ' Uhr')),
           e.location ? el('span', {}, icon('pin', 13), e.location) : null,
-          examFach(e) && examName(e).toLowerCase().includes(examFach(e).toLowerCase()) ? null : chip(e.module_id))));
+          sameFach(examName(e), examFach(e)) ? null : chip(e.module_id))));
   }
   // Jede Angabe nur einmal: „Klausur Mathe 1“ beim Modul Mathe 1 wird zu „Mathe 1“ ohne extra Modul-Etikett
+  // gleiches Fach, auch wenn ein Name den anderen nur enthält („Fachdidaktik Chemie“ / „Grundlagen der Fachdidaktik Chemie“)
+  function sameFach(t, f) { if (!f) return false; t = t.toLowerCase(); f = f.toLowerCase(); return t.includes(f) || f.includes(t); }
   function examFach(e) { const m = mod(e.module_id); return m ? m.name : null; }
   function examName(e) {
     const k = (KINDS[e.kind] || KINDS.termin).label;
