@@ -148,7 +148,7 @@
     try { if (t === 'auto') localStorage.removeItem('theme'); else localStorage.setItem('theme', t); } catch (e) { /* egal */ }
     if (t === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t;
     const meta = $('meta[name=theme-color]');
-    if (meta) meta.setAttribute('content', isDark() ? '#12131a' : '#f3f4f8');
+    if (meta) meta.setAttribute('content', isDark() ? '#111319' : '#eef0f6');
     syncSystemBars();
     const b = $('#themeBtn');
     if (b) { const x = THEMES.find(z => z[0] === t); b.replaceChildren(icon(x[1], 18)); b.title = 'Darstellung: ' + x[2]; }

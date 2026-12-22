@@ -41,7 +41,7 @@ jobs:
             "appName": "Organizer",
             "webDir": "www",
             "server": { "url": "https://${OWNER_LC}.github.io/${REPO}/" },
-            "plugins": { "EdgeToEdge": { "backgroundColor": "#f3f4f8" } }
+            "plugins": { "EdgeToEdge": { "backgroundColor": "#eef0f6" } }
           }
           JSON
           npm init -y

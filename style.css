@@ -530,3 +530,125 @@ main { padding-top: 28px; }
 * { -webkit-tap-highlight-color: transparent; }
 a:focus, button:focus { outline: none; }
 a:focus-visible, button:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+
+/* ===================== Glas-Optik (22.12.2026) ===================== */
+:root {
+  --bg: #eef0f6; --glow: #f8f9fc; --card: #ffffff; --fg: #14161f; --mut: #6b7083; --line: rgba(20,22,31,.08);
+  --acc: #6d5dfc; --acc-fg: #fff; --acc-soft: rgba(109,93,252,.12);
+  --glass: rgba(255,255,255,.62); --glass-strong: rgba(255,255,255,.78); --gborder: rgba(255,255,255,.9); --ghl: #fff;
+  --gshadow: 0 6px 24px rgba(30,35,60,.08); --sel: #14161f; --sel-fg: #fff;
+  --danger: #e11d48;
+}
+:root[data-theme=dark] {
+  --bg: #111319; --glow: #1f222c; --card: #1d1f28; --fg: #f2f3f7; --mut: #9a9fb0; --line: rgba(255,255,255,.08);
+  --acc: #8b7dff; --acc-fg: #fff; --acc-soft: rgba(139,125,255,.16);
+  --glass: rgba(255,255,255,.065); --glass-strong: rgba(38,40,50,.72); --gborder: rgba(255,255,255,.11); --ghl: rgba(255,255,255,.14);
+  --gshadow: 0 10px 30px rgba(0,0,0,.35); --sel: rgba(255,255,255,.17); --sel-fg: #fff;
+  --danger: #fb7185;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme=light]) {
+    --bg: #111319; --glow: #1f222c; --card: #1d1f28; --fg: #f2f3f7; --mut: #9a9fb0; --line: rgba(255,255,255,.08);
+    --acc: #8b7dff; --acc-fg: #fff; --acc-soft: rgba(139,125,255,.16);
+    --glass: rgba(255,255,255,.065); --glass-strong: rgba(38,40,50,.72); --gborder: rgba(255,255,255,.11); --ghl: rgba(255,255,255,.14);
+    --gshadow: 0 10px 30px rgba(0,0,0,.35); --sel: rgba(255,255,255,.17); --sel-fg: #fff;
+    --danger: #fb7185;
+  }
+}
+body { background: radial-gradient(1100px 520px at 50% -8%, var(--glow), transparent 70%) var(--bg) fixed;
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
+
+/* Glas-Flächen */
+.card, .tile, .note-editor, .note-item, .more-item {
+  background: var(--glass); border: 1px solid var(--gborder); border-radius: 24px;
+  -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%);
+  box-shadow: var(--gshadow), inset 0 1px 0 var(--ghl);
+}
+.note-item { border-radius: 16px; }
+.note-item.active { background: var(--acc-soft); border-color: var(--acc); }
+.tile { padding: 16px 18px; }
+.mod-card { border-top: 4px solid var(--c, var(--acc)); }
+.modal { border-radius: 26px 26px 0 0; }
+@media (min-width: 640px) { .modal { border-radius: 26px; } }
+.modal-bg { background: rgba(10,12,20,.35); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.row { border-top-color: var(--line); }
+
+/* Kachel-Köpfe mit farbigem Symbol */
+.tile-head { text-transform: none; letter-spacing: 0; font-size: 15px; font-weight: 700; color: var(--fg); gap: 10px; margin-bottom: 8px; }
+.tile-head > .svg-ic:first-child { box-sizing: content-box; width: 16px; height: 16px; padding: 6px; border-radius: 10px;
+  background: var(--tc, var(--acc)); color: #fff; box-shadow: 0 4px 12px color-mix(in srgb, var(--tc, var(--acc)) 35%, transparent); }
+.tile-add { border-radius: 50%; background: var(--glass); border: 1px solid var(--gborder); color: var(--fg); }
+.day-tile { --tc: #7c6cff; }
+.pair > :nth-child(1) { --tc: #ff4d6d; }
+.pair > :nth-child(2) { --tc: #3b82f6; }
+.tile.tv { --tc: #14b8a6; }
+.study-tile { --tc: #f59e0b; }
+.week-tile { --tc: #a855f7; }
+.soon-tile { --tc: #ff4d6d; }
+.tile.au { --tc: #ef4444; }
+.stat-tile .big { color: var(--tc); font-weight: 800; }
+.stat-tile.alert { background: var(--glass); }
+.stat-tile.alert .big { color: var(--tc); }
+.stat-tile:hover { box-shadow: var(--gshadow), inset 0 0 0 1px var(--tc); }
+.day-tile .row .time { color: var(--fg); font-weight: 700; }
+
+/* Woche */
+.wday { border-radius: 14px; }
+.wday:hover { background: var(--acc-soft); }
+.wday.on, :root[data-theme=dark] .wday.on { background: var(--sel); color: var(--sel-fg); }
+.wday.on b, :root[data-theme=dark] .wday.on b { color: var(--sel-fg); }
+.dots i { background: var(--tc, var(--acc)); }
+.wday.on .dots i { background: var(--sel-fg); }
+
+/* Seitenleiste am PC: Glas */
+.side { background: var(--glass); border-right: 1px solid var(--gborder);
+  -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%); }
+.nav-item { color: var(--mut); }
+.nav-item:hover { background: var(--acc-soft); color: var(--fg); }
+.nav-item.active, .nav-item.active .ic { background: var(--sel); color: var(--sel-fg); }
+.nav-item.active .ic { background: transparent; }
+.nav-sep { color: var(--mut); border-top-color: var(--line); }
+.side-btn { color: var(--mut); }
+.side-btn:hover { background: var(--acc-soft); color: var(--fg); }
+
+/* Handy: schwebende Glas-Leiste */
+@media (max-width: 760px) {
+  .side { left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); padding: 6px; border-radius: 34px;
+    background: var(--glass-strong); border: 1px solid var(--gborder); box-shadow: var(--gshadow), inset 0 1px 0 var(--ghl); }
+  .nav-item { border-radius: 26px; padding: 7px 0; color: var(--mut); }
+  .nav-item:hover { background: transparent; }
+  .nav-item.active { background: var(--sel); color: var(--sel-fg); }
+  .nav-item.active .ic { color: var(--sel-fg); }
+  .nav-item[data-v=heute] .ic { width: auto; height: auto; margin: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: inherit; display: inline; }
+  .nav-item[data-v=heute].active { background: var(--sel); color: var(--sel-fg); }
+  .nav-item[data-v=heute].active .ic { color: var(--sel-fg); }
+  main { padding-bottom: 170px; }
+}
+
+/* Plus-Knopf: rundes Glas */
+.fab, :root[data-theme=dark] .fab { border-radius: 50%; background: var(--glass-strong); color: var(--fg); border: 1px solid var(--gborder);
+  -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%); box-shadow: var(--gshadow), inset 0 1px 0 var(--ghl); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme=light]) .fab { background: var(--glass-strong); color: var(--fg); } }
+@media (max-width: 760px) { .fab { bottom: calc(96px + env(safe-area-inset-bottom)); } }
+
+/* Knöpfe, Umschalter, Eingaben */
+.btn { border-radius: 14px; }
+.btn.sec { background: var(--acc-soft); color: var(--acc); }
+.ghost { background: var(--glass); border-color: var(--gborder); color: var(--fg); }
+.cal-seg { background: var(--line); }
+.cal-seg button.on { background: var(--card); }
+.seg button { background: var(--glass); border-color: var(--gborder); }
+.seg button.on { background: var(--acc-soft); border-color: var(--acc); }
+input:not([type=checkbox]):not([type=color]), select, textarea { background: var(--card); border-color: var(--line); }
+.tg-head { background: transparent; -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+.cal-cell { border-color: var(--line); }
+.chip { background: color-mix(in srgb, var(--c, var(--mut)) 14%, transparent); }
+:root .nav-item.active, :root:not([data-theme=light]) .nav-item.active { background: var(--sel); color: var(--sel-fg); }
+/* Klausuren-Karte „Als Nächstes“ auf Glas statt lila Verlauf */
+.card.hero { color: var(--fg); min-height: 0; border-left-width: 5px; }
+.card.hero .next-lbl, .card.hero .meta { color: var(--mut); }
+.card.hero .chip { color: var(--fg); }
+.card.hero .hero-count, .card.hero.k-klausur .hero-count { color: var(--danger); }
+.card.hero.k-klausur { border-left-color: var(--danger); }
+.card.hero.k-abgabe .hero-count { color: #f59e0b; }
+.card.hero.k-abgabe { border-left-color: #f59e0b; }
