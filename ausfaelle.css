@@ -1,0 +1,17 @@
+/* Kachel „Ausfälle“ (ausfaelle.js) */
+.au-meta { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--mut); margin: 2px 2px 6px; }
+.au-meta a { color: var(--mut); }
+.au-sum { margin: 0 2px 8px; font-size: 14px; line-height: 1.45; }
+.au-gt.green { color: var(--ok); }
+.au-p { display: flex; gap: 8px; align-items: flex-start; padding: 6px 2px; border-top: 1px solid var(--line); }
+.au-p a { color: inherit; text-decoration: none; }
+.au-p a:hover b { text-decoration: underline; }
+.au-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; margin-top: 6px; background: var(--danger); }
+.au-p.k-card .au-dot { background: var(--warn, #f59e0b); border-radius: 2px; height: 11px; margin-top: 5px; }
+.au-p.k-build .au-dot { background: var(--acc); }
+.au-p.k-back .au-dot { background: var(--ok); }
+.au-p.k-doubt .au-dot { background: var(--warn, #f59e0b); }
+.au-txt { min-width: 0; font-size: 14px; }
+.au-club { color: var(--mut); font-size: 13px; }
+.au-sub { color: var(--mut); font-size: 13px; }
+.au-toggle { background: none; border: 0; color: var(--acc); font-size: 13px; padding: 8px 2px 2px; cursor: pointer; }

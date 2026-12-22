@@ -588,6 +588,7 @@
         el('div', { class: 'pair' }, examTile, openTile),
         tile('week-tile', 'Diese Woche', 'kalender', weekStrip(t)),
         window.OrganizerTravel ? window.OrganizerTravel.tile() : null,
+        window.OrganizerAusfaelle ? window.OrganizerAusfaelle.tile() : null,
         soon.length > 1 ? tile('soon-tile', 'Bald wichtig', 'klausuren', soon.slice(0, 4).map(examRow),
           el('a', { class: 'tile-link', href: '#klausuren' }, 'Alle')) : null));
   }
