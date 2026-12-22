@@ -1,10 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#1e1b4b"/>
-  <g fill="none" stroke-width="40" stroke-linecap="round" transform="rotate(-90 256 256)">
-    <circle cx="256" cy="256" r="118" stroke="#818cf8" stroke-dasharray="160 581"/>
-    <circle cx="256" cy="256" r="118" stroke="#f472b6" stroke-dasharray="140 601" stroke-dashoffset="-200"/>
-    <circle cx="256" cy="256" r="118" stroke="#34d399" stroke-dasharray="130 611" stroke-dashoffset="-380"/>
-    <circle cx="256" cy="256" r="118" stroke="#fbbf24" stroke-dasharray="110 631" stroke-dashoffset="-550"/>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b82f6"/><stop offset="1" stop-color="#1d4ed8"/></linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <g transform="translate(0 6)">
+    <path d="M168 248v52c0 30 40 54 88 54s88-24 88-54v-52" fill="#e0e7ff" stroke="#e0e7ff" stroke-width="16" stroke-linejoin="round"/>
+    <path d="M256 150 404 214 256 278 108 214z" fill="#fff" stroke="#fff" stroke-width="24" stroke-linejoin="round"/>
+    <path d="M256 214 C300 226 352 236 372 252 L372 300" fill="none" stroke="#fbbf24" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="256" cy="214" r="12" fill="#fbbf24"/>
+    <path d="M346 318l22 22 42-46" fill="none" stroke="#fbbf24" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
-  <path d="M212 260l30 30 60-64" fill="none" stroke="#fff" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
