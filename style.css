@@ -507,3 +507,27 @@ main { padding-top: 28px; }
 @media (max-width: 760px) and (prefers-color-scheme: dark) {
   :root:not([data-theme=light]) .nav-item.active { background: var(--rail-on); }
 }
+
+/* Heute: zwei Spalten, „Dein Tag“ als eine Liste */
+.bento { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+.bcol { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.bcol > .tile, .bcol > section { margin: 0; }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.row.past { opacity: .5; }
+@media (max-width: 760px) {
+  .bento { display: flex; flex-direction: column; align-items: stretch; gap: 12px; }
+  .bcol { display: contents; }
+  .pair { gap: 12px; }
+  .bento > .bcol > * { order: 4; }
+  .bento > .new-bar { order: 0; }
+  .bento > .bcol > .day-tile { order: 1; }
+  .bento > .bcol > .pair { order: 2; }
+  .bento > .bcol > .week-tile { order: 3; }
+  .bento > .bcol > .study-tile { order: 5; }
+  .bento > .bcol > .soon-tile { order: 6; }
+}
+
+/* Kein blauer Rahmen beim Antippen (Android-WebView), Tastatur-Fokus bleibt sichtbar */
+* { -webkit-tap-highlight-color: transparent; }
+a:focus, button:focus { outline: none; }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }

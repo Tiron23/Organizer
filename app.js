@@ -530,22 +530,6 @@
     return S.data.events.filter(e => isImportant(e) && evStart(e) >= fromDay)
       .sort((a, b) => new Date(a.start_at) - new Date(b.start_at));
   }
-  function upcomingEvents() {
-    const now = new Date();
-    return S.data.events
-      .filter(e => (e.all_day ? evEnd(e) >= todayS() : new Date(e.end_at || e.start_at) >= now))
-      .sort((a, b) => new Date(a.start_at) - new Date(b.start_at));
-  }
-  function heroWhen(e) {
-    if (e.all_day || evStart(e) !== todayS()) return '';
-    const now = Date.now(), st = new Date(e.start_at).getTime();
-    if (st <= now) return ' · läuft gerade';
-    const m = Math.round((st - now) / 60000);
-    return ' · in ' + (m < 60 ? m + ' Min.' : Math.round(m / 60) + ' Std.');
-  }
-  function evWhen(e) {
-    return relDay(evStart(e)) + ', ' + (e.all_day ? 'ganztägig' : fmtTime(e.start_at) + (e.end_at && evEnd(e) === evStart(e) ? ' – ' + fmtTime(e.end_at) : ''));
-  }
   function tile(cls, label, ic, kids, extra) {
     return el('section', { class: 'tile ' + (cls || '') },
       el('div', { class: 'tile-head' }, ic ? icon(ic, 15) : null, el('span', {}, label), extra), kids);
@@ -571,27 +555,20 @@
     const study = S.data.study_items.filter(x => !x.done && x.planned_date && x.planned_date <= t)
       .sort((a, b) => a.planned_date.localeCompare(b.planned_date));
     const evToday = eventsOn(t), evTomorrow = eventsOn(tm);
-    const up = upcomingEvents(), nx = up[0], after = up[1];
     const imp = upcomingImportant(t), ex = imp[0];
     const soon = imp.filter(e => daysUntil(evStart(e)) <= 14);
     const h = new Date().getHours();
     const greet = h < 11 ? 'Guten Morgen' : h < 18 ? 'Hallo' : 'Guten Abend';
-    const nm = nx && mod(nx.module_id);
-    const hero = nx
-      ? el('section', { class: 'tile hero', onclick: () => editEvent(nx) },
-        el('div', { class: 'hero-lbl' }, 'Als Nächstes' + heroWhen(nx)),
-        el('div', { class: 'hero-title' }, nx.title),
-        el('div', { class: 'hero-meta' },
-          el('span', {}, icon('clock', 16), evWhen(nx)),
-          nx.location ? el('span', {}, icon('pin', 16), nx.location) : null,
-          nm ? el('span', {}, el('i', { class: 'hero-dot', style: `--c:${nm.color || '#fff'}` }), nm.name) : null),
-        after ? el('div', { class: 'hero-after', onclick: e => { e.stopPropagation(); editEvent(after); } },
-          el('div', { class: 'ha-lbl' }, 'Danach'),
-          el('div', { class: 'ha-t' }, evWhen(after) + ' · ' + after.title)) : null)
-      : el('section', { class: 'tile hero empty' },
-        el('div', { class: 'hero-lbl' }, greet),
-        el('div', { class: 'hero-title' }, 'Nichts mehr geplant'),
-        el('div', { class: 'hero-meta' }, el('span', {}, 'Keine anstehenden Termine.')));
+    // Dein Tag: alle Termine und Aufgaben von heute gleich groß untereinander (Termine nach Uhrzeit, dann Aufgaben)
+    const now = new Date();
+    const isPast = e => !e.all_day && evEnd(e) === t && new Date(e.end_at || e.start_at) < now;
+    const dayTile = el('section', { class: 'tile day-tile' },
+      el('div', { class: 'tile-head' }, icon('heute', 15), el('span', {}, 'Dein Tag'),
+        tileAdd('Neu eintragen', openAddMenu)),
+      evToday.length || tasks.length
+        ? [evToday.map(e => { const r = eventRow(e); if (isPast(e)) r.classList.add('past'); return r; }), tasks.map(taskRow)]
+        : hint(greet + '! Heute steht nichts an.'),
+      evTomorrow.length ? [el('div', { class: 'group-title' }, 'Morgen'), evTomorrow.map(eventRow)] : null);
     const exSoon = ex && daysUntil(evStart(ex)) <= 7;
     const examTile = el('a', { class: 'tile stat-tile' + (exSoon ? ' alert' : ''), href: '#klausuren' },
       el('div', { class: 'tile-head' }, icon('klausuren', 15), el('span', {}, ex ? (KINDS[ex.kind] || {}).label : 'Klausuren')),
@@ -604,21 +581,17 @@
     return el('div', { class: 'bento' },
       el('button', { class: 'new-bar only-mobile', onclick: openAddMenu },
         el('span', { class: 'nb-plus' }, icon('plus', 18)), el('span', {}, 'Neu: Aufgabe, Termin, Notiz …')),
-      hero, examTile, openTile,
-      tile('wide', 'Diese Woche', 'kalender', weekStrip(t)),
-      window.OrganizerTravel ? window.OrganizerTravel.tile() : null,
-      tile('wide', 'Zu erledigen', 'aufgaben',
-        tasks.length ? tasks.map(taskRow) : hint('Nichts offen für heute.'),
-        tileAdd('Aufgabe hinzufügen', () => editTask(null, { due_date: t }))),
-      tile('wide', 'Termine', 'kalender', [
-        evToday.length ? evToday.map(eventRow) : hint('Heute keine Termine.'),
-        evTomorrow.length ? [el('div', { class: 'group-title' }, 'Morgen'), evTomorrow.map(eventRow)] : null
-      ], tileAdd('Termin hinzufügen', () => editEvent(null, t))),
-      tile('wide', 'Lernplan heute', 'lernplan',
-        study.length ? study.map(studyRow) : hint('Heute nichts geplant.'),
-        tileAdd('Lerneinheit hinzufügen', () => editStudy(null, { planned_date: t }))),
-      soon.length > 1 ? tile('wide', 'Bald wichtig', 'klausuren', soon.slice(0, 4).map(examRow),
-        el('a', { class: 'tile-link', href: '#klausuren' }, 'Alle')) : null);
+      el('div', { class: 'bcol' },
+        dayTile,
+        tile('study-tile', 'Lernplan heute', 'lernplan',
+          study.length ? study.map(studyRow) : hint('Heute nichts geplant.'),
+          tileAdd('Lerneinheit hinzufügen', () => editStudy(null, { planned_date: t })))),
+      el('div', { class: 'bcol' },
+        el('div', { class: 'pair' }, examTile, openTile),
+        tile('week-tile', 'Diese Woche', 'kalender', weekStrip(t)),
+        window.OrganizerTravel ? window.OrganizerTravel.tile() : null,
+        soon.length > 1 ? tile('soon-tile', 'Bald wichtig', 'klausuren', soon.slice(0, 4).map(examRow),
+          el('a', { class: 'tile-link', href: '#klausuren' }, 'Alle')) : null));
   }
 
   /* ---------- Ansicht: Klausuren ---------- */
