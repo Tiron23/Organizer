@@ -2,7 +2,9 @@
 /* Karteikarten pro Modul. Die Karten liegen in der Tabelle flashcards.
    Lernen nach dem Karteikasten-Prinzip: Gewusste Karten wandern ein Fach weiter und kommen
    erst nach einigen Tagen wieder, nicht gewusste zurück in Fach 1.
-   Die Supabase-Funktion "ai-karten" schlägt Karten aus Notizen oder eingefügtem Text vor.
+   Hauptweg für neue Karten: In NotebookLM erstellen, dort als CSV-Datei herunterladen und hier
+   hochladen. Das liest die App selbst, ganz ohne KI-Aufruf.
+   Die Supabase-Funktion "ai-karten" ist die Zusatzoption. Sie schlägt Karten aus Notizen oder eingefügtem Text vor.
    Gespeichert wird erst, was Tim auswählt. */
 (function () {
   const WAIT = { 1: 1, 2: 3, 3: 7, 4: 14, 5: 30 }; // Tage bis zur nächsten Wiederholung je Fach
@@ -123,7 +125,114 @@
     }
   }
 
-  /* ---------- Karten von der KI ---------- */
+  /* ---------- Vorschläge auswählen und speichern ---------- */
+  function say(node, text, err) { node.textContent = text; node.classList.toggle('err', !!err); }
+  function choose(m, body, close, list, info) {
+    const A = app(), el = A.el;
+    const rows = list.map(c => ({ c, box: el('input', { type: 'checkbox', checked: true, onchange: label }) }));
+    const st = el('p', { class: 'kk-status', role: 'status' });
+    const save = el('button', { class: 'btn', type: 'button', onclick: store });
+    const chosen = () => rows.filter(r => r.box.checked).map(r => r.c);
+    function label() { const n = chosen().length; save.textContent = cards(n) + ' speichern'; save.disabled = !n; }
+    async function store() {
+      save.disabled = true;
+      const { data, error } = await A.sb.from('flashcards').insert(chosen().map(c => ({ front: c.front, back: c.back, module_id: m.id }))).select();
+      if (error) { console.error(error); say(st, 'Speichern hat nicht geklappt: ' + error.message, true); save.disabled = false; return; }
+      data.forEach(r => A.upsertLocal('flashcards', r));
+      close(); A.render();
+      A.toast(cards(data.length) + ' gespeichert', 'ok');
+    }
+    label();
+    body.replaceChildren(
+      el('p', { class: 'hint' }, info),
+      el('div', { class: 'kk-picks' }, rows.map(r => el('label', { class: 'kk-pick' }, r.box, el('span', {}, el('b', {}, r.c.front), el('span', {}, r.c.back))))),
+      st,
+      el('div', { class: 'modal-actions kk-sticky' }, save, el('span', { class: 'spacer' }), el('button', { class: 'ghost', type: 'button', onclick: close }, 'Verwerfen')));
+  }
+
+  /* ---------- Karten aus NotebookLM (CSV-Datei oder eingefügter Text, ohne KI) ---------- */
+  function splitRows(text, sep) {
+    const rows = [];
+    let row = [], cell = '', quoted = false;
+    const endRow = () => { row.push(cell); if (row.some(x => x.trim())) rows.push(row.map(x => x.trim())); row = []; cell = ''; };
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if (quoted) {
+        if (ch !== '"') cell += ch;
+        else if (text[i + 1] === '"') { cell += '"'; i++; }
+        else quoted = false;
+      } else if (ch === '"' && !cell.trim()) { quoted = true; cell = ''; }
+      else if (ch === sep) { row.push(cell); cell = ''; }
+      else if (ch === '\n') endRow();
+      else cell += ch;
+    }
+    endRow();
+    return rows;
+  }
+  // Liefert die Karten und wie viele Zeilen nicht lesbar waren. Das Trennzeichen wird erkannt:
+  // Es gewinnt das, bei dem die meisten Zeilen gleich viele Spalten haben (mindestens zwei).
+  // Bei Gleichstand zählen genau zwei Spalten, danach das Zeichen, das in der ersten Zeile zuerst kommt.
+  function readCards(raw) {
+    const text = raw.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+    let best = { good: [], bad: 0, two: false };
+    for (const sep of ['\t', ',', ';']) {
+      const rows = splitRows(text, sep), n = {};
+      rows.forEach(r => { if (r.length > 1) n[r.length] = (n[r.length] || 0) + 1; });
+      const width = Number(Object.keys(n).sort((a, b) => n[b] - n[a])[0]);
+      const good = rows.filter(r => r.length === width);
+      const two = width === 2, tie = good.length && good.length === best.good.length;
+      if (good.length > best.good.length || (tie && (two !== best.two ? two : good[0][0].length < best.good[0][0].length))) best = { good, bad: rows.length - good.length, two };
+    }
+    const HEAD = /^(front|back|question|answer|term|definition|frage|antwort|vorderseite|rückseite|begriff)$/i;
+    const good = best.good.slice();
+    if (good.length && HEAD.test(good[0][0]) && HEAD.test(good[0][1])) good.shift();
+    const list = good.filter(r => r[0] && r[1] && r[0].length <= 2000 && r[1].length <= 4000).map(r => ({ front: r[0], back: r[1] }));
+    return { list, bad: best.bad + good.length - list.length };
+  }
+  async function readFile(f) {
+    const buf = await f.arrayBuffer();
+    try { return new TextDecoder('utf-8', { fatal: true }).decode(buf); }
+    catch (e) { return new TextDecoder('windows-1252').decode(buf); } // z. B. in Excel neu gespeichert
+  }
+  function importCards(m) {
+    const A = app(), el = A.el;
+    const status = el('p', { class: 'kk-status', role: 'status' });
+    const file = el('input', { type: 'file', class: 'hidden', onchange: async e => {
+      const f = e.target.files[0]; e.target.value = '';
+      if (!f) return;
+      if (f.size > 5e6 || /\.(pdf|docx?|xlsx?|pptx?|png|jpe?g|zip)$/i.test(f.name)) { say(status, 'Das ist keine CSV-Datei. Nimm die Datei, die NotebookLM bei den Lernkarten herunterlädt.', true); return; }
+      try { take(await readFile(f)); } catch (err) { console.error(err); say(status, 'Die Datei ließ sich nicht lesen.', true); }
+    } });
+    const paste = el('textarea', { rows: 4, placeholder: 'Eine Karte pro Zeile: Frage; Antwort', 'aria-label': 'Karten einfügen' });
+    const body = el('div', {},
+      el('ol', { class: 'kk-steps' },
+        el('li', {}, m.notebooklm_url ? el('a', { href: m.notebooklm_url, target: '_blank', rel: 'noopener' }, 'NotebookLM öffnen') : 'NotebookLM am PC öffnen', ' und im Bereich „Studio“ auf „Lernkarten“ klicken.'),
+        el('li', {}, 'Die fertigen Lernkarten öffnen und auf „Herunterladen“ klicken.'),
+        el('li', {}, 'Die CSV-Datei hier auswählen.')),
+      el('button', { class: 'btn kk-wide', type: 'button', onclick: () => file.click() }, A.icon('upload', 16), ' CSV-Datei auswählen'), file,
+      status,
+      el('details', { class: 'kk-paste' }, el('summary', {}, 'Oder Karten als Text einfügen'), paste,
+        el('button', { class: 'btn sec', type: 'button', onclick: () => take(paste.value) }, 'Übernehmen')),
+      el('div', { class: 'modal-actions' }, el('span', { class: 'spacer' }), el('button', { class: 'ghost', type: 'button', onclick: close }, 'Abbrechen')));
+    const bg = el('div', { class: 'modal-bg' },
+      el('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true' }, el('h2', {}, 'Karten aus NotebookLM'), body));
+    const onKey = e => { if (e.key === 'Escape') close(); };
+    document.addEventListener('keydown', onKey);
+    document.body.append(bg);
+    function close() { document.removeEventListener('keydown', onKey); bg.remove(); }
+    function take(text) {
+      const { list, bad } = readCards(text);
+      if (!list.length) { say(status, 'Darin habe ich keine Karten gefunden. Jede Zeile braucht eine Frage und eine Antwort.', true); return; }
+      const key = c => c.front + '\n' + c.back;
+      const have = new Set(ofModule(m.id).map(key));
+      const fresh = list.filter(c => !have.has(key(c)) && have.add(key(c)));
+      const dup = list.length - fresh.length;
+      if (!fresh.length) { say(status, 'Diese Karten hast du alle schon.', true); return; }
+      choose(m, body, close, fresh, [cards(fresh.length) + ' gefunden.', dup ? cards(dup) + ' doppelt, weggelassen.' : '', bad ? (bad === 1 ? '1 Zeile war' : bad + ' Zeilen waren') + ' nicht lesbar.' : '', 'Nimm den Haken bei Karten weg, die du nicht willst.'].filter(Boolean).join(' '));
+    }
+  }
+
+  /* ---------- Karten von der KI (Zusatzoption) ---------- */
   function generate(m) {
     const A = app(), el = A.el;
     const notes = A.S.data.notes.filter(n => n.module_id === m.id && (n.content || '').trim())
@@ -140,6 +249,7 @@
         el('div', { class: 'kk-picks' }, picks.map(p => el('label', { class: 'check' }, p.box, p.n.title || 'Ohne Titel')))) : null,
       el('label', { class: 'field' }, el('span', {}, picks.length ? 'Zusätzlicher Text (optional)' : 'Lernstoff'), extra),
       el('label', { class: 'field' }, el('span', {}, 'Wie viele Karten?'), amount),
+      el('p', { class: 'hint' }, 'Das verbraucht etwas KI-Guthaben. Karten aus NotebookLM hochzuladen kostet nichts.'),
       status,
       el('div', { class: 'modal-actions' }, go, el('span', { class: 'spacer' }), el('button', { class: 'ghost', type: 'button', onclick: close }, 'Abbrechen')));
     body.append(form);
@@ -149,7 +259,6 @@
     document.addEventListener('keydown', onKey);
     document.body.append(bg);
     function close() { document.removeEventListener('keydown', onKey); bg.remove(); }
-    function say(node, text, err) { node.textContent = text; node.classList.toggle('err', !!err); }
 
     async function run() {
       if (go.disabled) return;
@@ -169,33 +278,11 @@
         }
         const list = (data && data.cards) || [];
         if (!list.length) { say(status, 'Daraus konnte die KI keine Karten machen. Versuch es mit mehr Text.', true); return; }
-        choose(list);
+        choose(m, body, close, list, 'Lies kurz drüber, die KI kann sich irren. Nimm den Haken bei Karten weg, die du nicht willst.');
       } catch (err) {
         console.error(err);
         say(status, err.message || String(err), true);
       } finally { go.disabled = false; }
-    }
-
-    function choose(list) {
-      const rows = list.map(c => ({ c, box: el('input', { type: 'checkbox', checked: true, onchange: label }) }));
-      const st = el('p', { class: 'kk-status', role: 'status' });
-      const save = el('button', { class: 'btn', type: 'button', onclick: store });
-      const chosen = () => rows.filter(r => r.box.checked).map(r => r.c);
-      function label() { const n = chosen().length; save.textContent = cards(n) + ' speichern'; save.disabled = !n; }
-      async function store() {
-        save.disabled = true;
-        const { data, error } = await A.sb.from('flashcards').insert(chosen().map(c => ({ front: c.front, back: c.back, module_id: m.id }))).select();
-        if (error) { console.error(error); say(st, 'Speichern hat nicht geklappt: ' + error.message, true); save.disabled = false; return; }
-        data.forEach(r => A.upsertLocal('flashcards', r));
-        close(); A.render();
-        A.toast(cards(data.length) + ' gespeichert', 'ok');
-      }
-      label();
-      body.replaceChildren(
-        el('p', { class: 'hint' }, 'Lies kurz drüber, die KI kann sich irren. Nimm den Haken bei Karten weg, die du nicht willst.'),
-        el('div', { class: 'kk-picks' }, rows.map(r => el('label', { class: 'kk-pick' }, r.box, el('span', {}, el('b', {}, r.c.front), el('span', {}, r.c.back))))),
-        st,
-        el('div', { class: 'modal-actions kk-sticky' }, save, el('span', { class: 'spacer' }), el('button', { class: 'ghost', type: 'button', onclick: close }, 'Verwerfen')));
     }
   }
 
@@ -211,10 +298,11 @@
     const A = app(), el = A.el;
     const list = ofModule(m.id), due = list.filter(isDue);
     const make = [
-      el('button', { class: 'btn' + (list.length ? ' sec' : ''), type: 'button', onclick: () => generate(m) }, A.icon('sparkle', 16), ' Mit KI erstellen'),
-      el('button', { class: 'btn sec', type: 'button', onclick: () => edit(null, m.id) }, '+ Karte')];
+      el('button', { class: 'btn' + (list.length ? ' sec' : ''), type: 'button', onclick: () => importCards(m) }, A.icon('upload', 16), ' Aus NotebookLM'),
+      el('button', { class: 'btn sec', type: 'button', onclick: () => edit(null, m.id) }, '+ Karte'),
+      el('button', { class: 'ghost', type: 'button', onclick: () => generate(m) }, A.icon('sparkle', 16), ' Mit KI')];
     if (!list.length) return el('section', { class: 'card' }, el('div', { class: 'card-head' }, el('h2', {}, 'Karteikarten')),
-      el('p', { class: 'hint' }, 'Noch keine Karten. Lass sie dir aus deinen Notizen oder einem eingefügten Text erstellen, oder schreib selbst welche.'),
+      el('p', { class: 'hint' }, 'Noch keine Karten. Erstelle sie in NotebookLM und lade sie hier hoch, das verbraucht kein KI-Guthaben.'),
       el('div', { class: 'day-actions' }, make));
     return el('div', {},
       el('section', { class: 'card' },

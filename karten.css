@@ -17,6 +17,14 @@
 .kk-pick:has(input:not(:checked)) > span { opacity: .45; }
 .kk-sticky { position: sticky; bottom: calc(-18px - env(safe-area-inset-bottom)); background: var(--card); padding: 10px 0 calc(18px + env(safe-area-inset-bottom)); margin-bottom: calc(-18px - env(safe-area-inset-bottom)); }
 
+/* Karten aus NotebookLM */
+.kk-steps { margin: 0 0 14px; padding-left: 22px; display: flex; flex-direction: column; gap: 6px; }
+.kk-steps a { color: var(--acc); }
+.kk-wide { width: 100%; padding: 12px; margin-bottom: 12px; }
+.kk-paste { margin-bottom: 12px; }
+.kk-paste summary { cursor: pointer; color: var(--mut); font-size: 14px; }
+.kk-paste textarea { margin: 10px 0 8px; }
+
 /* Lernansicht über den ganzen Bildschirm */
 .kk-learn { position: fixed; inset: 0; z-index: 55; display: flex; flex-direction: column; background: var(--bg);
   padding: calc(16px + env(safe-area-inset-top)) max(16px, calc(50vw - 340px)) calc(20px + env(safe-area-inset-bottom)); }
