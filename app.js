@@ -403,20 +403,6 @@
           chip(e.module_id))));
   }
 
-  function quickAdd(defaultDate) {
-    const title = el('input', { id: 'qa', type: 'text', placeholder: 'Was ist zu tun?', 'aria-label': 'Neue Aufgabe', autocomplete: 'off' });
-    const date = el('input', { type: 'date', value: defaultDate || '', 'aria-label': 'Bis wann', title: 'Bis wann?' });
-    const m = moduleSelect('', 'Kein Modul');
-    return el('form', { class: 'quick', onsubmit: async e => {
-      e.preventDefault();
-      const t = title.value.trim();
-      if (!t) return;
-      title.value = '';
-      await dbInsert('tasks', { title: t, due_date: date.value || null, module_id: m.value || null });
-      const q = $('#qa'); if (q) q.focus();
-    } }, title, el('label', { class: 'qa-date' }, el('span', {}, 'bis'), date), m, el('button', { class: 'btn', type: 'submit' }, 'Hinzufügen'));
-  }
-
   /* ---------- Bearbeiten-Dialoge ---------- */
   function editTask(t, defaults) {
     openModal({
@@ -650,11 +636,15 @@
       ['Überfällig', open.filter(x => x.due_date && x.due_date < t), 'red'],
       ['Heute', open.filter(x => x.due_date === t)],
       ['Demnächst', open.filter(x => x.due_date && x.due_date > t)],
-      ['Ohne Datum', open.filter(x => !x.due_date)]
+      ['Ohne Frist', open.filter(x => !x.due_date)]
     ];
     const fsel = moduleSelect(S.taskMod, 'Alle Module', e => { S.taskMod = e.target.value; render(); });
-    const box = el('div', { class: 'card' }, quickAdd(''),
-      el('div', { class: 'filters' }, fsel,
+    // Neue Aufgaben kommen über den Knopf, die Maske öffnet sich erst dann. Der Filter gilt nur für die Liste.
+    const add = el('button', { class: 'btn', onclick: () => editTask(null, { module_id: S.taskMod }) }, icon('plus', 16), 'Hinzufügen');
+    const box = el('div', { class: 'card' },
+      el('div', { class: 'card-head' }, el('h2', {}, `Offen (${open.length})`), add),
+      el('div', { class: 'filters' },
+        el('label', { class: 'check' }, 'Liste filtern:', fsel),
         el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: S.showDone, onchange: e => { S.showDone = e.target.checked; render(); } }), 'Erledigte zeigen')),
       open.length ? null : hint('Keine offenen Aufgaben.'),
       groups.filter(g => g[1].length).map(([name, list, cls]) => [el('div', { class: 'group-title ' + (cls || '') }, name), list.map(taskRow)]),
