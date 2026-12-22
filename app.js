@@ -796,7 +796,7 @@
     const tks = S.data.tasks.filter(x => x.due_date === sel).sort(byDue);
     const sts = S.data.study_items.filter(x => x.planned_date === sel);
     const empty = !evs.length && !tks.length && !sts.length;
-    return el('div', { class: 'cal-layout' + (v === 'tag' ? ' with-side' : '') },
+    return el('div', { class: 'cal-layout with-side' },
       mount(card,
         el('div', { class: 'cal-head' },
           el('button', { class: 'ghost nav-btn', 'aria-label': (v === 'woche' ? 'Vorige ' : 'Voriger ') + unit, onclick: () => go(-1) }, icon('left', 16)),

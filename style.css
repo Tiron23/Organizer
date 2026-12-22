@@ -686,3 +686,5 @@ input:not([type=checkbox]):not([type=color]), select, textarea { background: var
 .more-btn { display: none; place-items: center; text-decoration: none; color: var(--fg); }
 @media (max-width: 760px) { .more-btn.only-mobile { display: grid !important; } }
 .more-btn.on { background: var(--sel); color: var(--sel-fg); }
+/* Kalender am PC: Eintragen-Bereich in allen Ansichten rechts daneben, bleibt beim Scrollen stehen (22.12.2026) */
+@media (min-width: 1001px) { .cal-layout.with-side > .card:last-child { position: sticky; top: 20px; } }
