@@ -1182,7 +1182,9 @@
           el('button', { id: 'themeBtn', class: 'ghost icon-btn', onclick: cycleTheme, 'aria-label': 'Hell oder dunkel' }),
           el('a', { class: 'ghost icon-btn more-btn only-mobile', href: '#mehr', 'aria-label': 'Mehr', title: 'Mehr' }, icon('mehr', 18))),
         el('div', { id: 'view' })),
-      el('button', { class: 'fab', onclick: openAddMenu, 'aria-label': 'Neu eintragen', title: 'Neu eintragen' })));
+      (window.OrganizerAI
+        ? el('button', { class: 'fab ai-fab', onclick: e => window.OrganizerAI.fabClick(e), 'aria-label': 'Mit KI eintragen: antippen und sprechen', title: 'Mit KI eintragen: antippen und sprechen' }, window.OrganizerAI.fabIcon())
+        : el('button', { class: 'fab', onclick: openAddMenu, 'aria-label': 'Neu eintragen', title: 'Neu eintragen' }))));
     applyTheme(getTheme());
   }
   function render() {

@@ -691,3 +691,22 @@ input:not([type=checkbox]):not([type=color]), select, textarea { background: var
 /* Kein Markieren bei langem Drücken, außer in Eingabefeldern (22.12.2026) */
 body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 input, textarea, select, [contenteditable], [contenteditable] *, .note-editor, .note-editor * { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+
+/* KI-Knopf: der Knopf unten rechts ist ein Sprachknopf (22.12.2026) */
+.fab.ai-fab { display: grid; place-items: center; }
+.fab.ai-fab::before, .fab.ai-fab::after { content: none; display: none; }
+:root .fab.ai-fab.ai-listening, :root[data-theme] .fab.ai-fab.ai-listening, :root:not([data-theme=light]) .fab.ai-fab.ai-listening {
+  background: linear-gradient(135deg, #f43f5e, #e11d48); color: #fff; animation: aiPulse 1.4s ease-out infinite; }
+:root .fab.ai-fab.ai-busy, :root[data-theme] .fab.ai-fab.ai-busy, :root:not([data-theme=light]) .fab.ai-fab.ai-busy { cursor: progress; }
+.fab.ai-fab.ai-busy .ai-fab-ic { animation: aiSpin .9s linear infinite; }
+@keyframes aiPulse { 0% { box-shadow: 0 0 0 0 rgba(244,63,94,.55); } 70% { box-shadow: 0 0 0 18px rgba(244,63,94,0); } 100% { box-shadow: 0 0 0 0 rgba(244,63,94,0); } }
+@keyframes aiSpin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .fab.ai-fab.ai-listening, .fab.ai-fab.ai-busy .ai-fab-ic { animation: none; } }
+/* mitlaufender Text über dem Knopf */
+.ai-bubble { position: fixed; right: 22px; bottom: 92px; z-index: 31; max-width: min(360px, calc(100vw - 44px)); padding: 10px 14px; border-radius: 14px;
+  background: var(--card, #fff); color: var(--fg); border: 1px solid var(--line); box-shadow: 0 8px 24px rgba(17,19,34,.18); font-size: 15px; line-height: 1.35; }
+@media (max-width: 760px) { .ai-bubble { right: 16px; bottom: calc(164px + env(safe-area-inset-bottom)); } }
+.ai-modal .ai-heard { font-size: 14px; color: var(--mut); margin: 0 0 10px; }
+.ai-modal .ai-heard span { font-weight: 600; }
+.ai-item .ai-title { width: 100%; font-weight: 600; padding: 6px 8px; }
+.ai-item.undone .ai-title { text-decoration: line-through; }
