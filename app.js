@@ -1105,7 +1105,7 @@
   /* ---------- Ansicht: Mehr ---------- */
   function viewMehr() {
     return el('div', {},
-      el('div', { class: 'more-grid' }, VIEWS.filter(v => !v.main && !v.hidden && v.id !== 'mehr').map(v =>
+      el('div', { class: 'more-grid' }, VIEWS.filter(v => !v.main && !v.hidden && v.id !== 'mehr' && v.id !== 'lernplan').map(v =>
         el('a', { class: 'card more-item', href: '#' + v.id }, el('span', { class: 'ic' }, icon(v.icon, 22)), el('span', {}, v.label)))),
       card('Darstellung', themeSwitch()),
       card('Konto', [el('p', { class: 'hint', style: 'padding-top:0' }, 'Angemeldet als ' + (S.user.email || '')),
@@ -1130,7 +1130,8 @@
     if (S.view === 'module') { S.modSel = sub || null; S.modTab = tab || 'uebersicht'; }
   }
   function navItem(v) {
-    return el('a', { class: 'nav-item' + (v.main ? '' : v.id === 'mehr' ? ' only-mobile' : ' only-desk'), href: '#' + v.id, 'data-v': v.id },
+    // Mobile Leiste: Kalender, To-Do, Heute, Module, Lernplan. „Mehr“ steckt oben als kleines Symbol.
+    return el('a', { class: 'nav-item' + (v.main || v.id === 'lernplan' ? '' : ' only-desk'), href: '#' + v.id, 'data-v': v.id },
       el('span', { class: 'ic' }, icon(v.icon, 21)), el('span', { class: 'lb' }, v.label));
   }
   function openAddMenu() {
@@ -1153,14 +1154,15 @@
         el('div', { class: 'brand' }, el('img', { src: 'icon.svg', alt: 'Organizer', width: 40, height: 40 })),
         VIEWS.filter(v => v.main).map(navItem),
         el('div', { class: 'nav-sep only-desk' }, 'Uni'),
-        VIEWS.filter(v => !v.main && !v.hidden).map(navItem),
+        VIEWS.filter(v => !v.main && !v.hidden && v.id !== 'mehr').map(navItem),
         el('div', { class: 'side-foot only-desk' },
           el('button', { class: 'side-btn', onclick: logout, title: 'Abmelden', 'aria-label': 'Abmelden' }, icon('logout', 20)))),
       el('main', {},
         el('header', { class: 'top' },
           el('h1', { id: 'title' }), el('span', { id: 'subtitle', class: 'subtitle' }), el('span', { class: 'spacer' }),
           el('span', { id: 'sync', class: 'sync', title: 'Nicht live verbunden' }),
-          el('button', { id: 'themeBtn', class: 'ghost icon-btn', onclick: cycleTheme, 'aria-label': 'Hell oder dunkel' })),
+          el('button', { id: 'themeBtn', class: 'ghost icon-btn', onclick: cycleTheme, 'aria-label': 'Hell oder dunkel' }),
+          el('a', { class: 'ghost icon-btn more-btn only-mobile', href: '#mehr', 'aria-label': 'Mehr', title: 'Mehr' }, icon('mehr', 18))),
         el('div', { id: 'view' })),
       el('button', { class: 'fab', onclick: openAddMenu, 'aria-label': 'Neu eintragen', title: 'Neu eintragen' })));
     applyTheme(getTheme());
@@ -1169,7 +1171,8 @@
     if (!S.user || !$('#view')) return;
     if (window.organizerWidgetSync) window.organizerWidgetSync(S.data); // Android-Widget, siehe widget-sync.js
     const v = VIEWS.find(x => x.id === S.view) || VIEWS[0];
-    document.querySelectorAll('.nav-item').forEach(a => a.classList.toggle('active', a.dataset.v === v.id || (a.dataset.v === 'mehr' && !v.main) || (v.id === 'notizen' && a.dataset.v === 'module')));
+    document.querySelectorAll('.nav-item').forEach(a => a.classList.toggle('active', a.dataset.v === v.id || (v.id === 'notizen' && a.dataset.v === 'module')));
+    const mb = $('.more-btn'); if (mb) mb.classList.toggle('on', v.id === 'mehr');
     const md = v.id === 'module' && S.modSel && mod(S.modSel);
     $('#title').textContent = md ? 'Modul' : v.label;
     $('#subtitle').textContent = v.id === 'heute' ? fmtLong(todayS()) : '';

@@ -681,3 +681,8 @@ input:not([type=checkbox]):not([type=color]), select, textarea { background: var
 .cal-card.cal-in-l > :not(.cal-head) { animation: calInL .22s ease-out; }
 .cal-card { touch-action: pan-y; }
 @media (prefers-reduced-motion: reduce) { .cal-card > * { animation: none !important; } }
+/* Mobile Leiste: Lernplan statt Mehr, Mehr als Symbol oben (22.12.2026) */
+@media (max-width: 760px) { .nav-item[data-v=lernplan] { order: 5; } }
+.more-btn { display: none; place-items: center; text-decoration: none; color: var(--fg); }
+@media (max-width: 760px) { .more-btn.only-mobile { display: grid !important; } }
+.more-btn.on { background: var(--sel); color: var(--sel-fg); }
