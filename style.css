@@ -652,3 +652,15 @@ input:not([type=checkbox]):not([type=color]), select, textarea { background: var
 .card.hero.k-klausur { border-left-color: var(--danger); }
 .card.hero.k-abgabe .hero-count { color: #f59e0b; }
 .card.hero.k-abgabe { border-left-color: #f59e0b; }
+
+/* Desktop: Bildschirmbreite nutzen statt schmaler Spalte in der Mitte (22.12.2026) */
+@media (min-width: 761px) {
+  main { max-width: none; margin: 0; padding: 30px 40px 100px; }
+  .bento { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bcol3 { grid-column: 1 / -1; }
+  .mod-grid { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
+}
+@media (min-width: 1200px) {
+  .bento { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1fr); }
+  .bcol3 { grid-column: auto; }
+}
