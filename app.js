@@ -735,6 +735,10 @@
       el('div', { class: 'tg-row tg-body' },
         el('div', { class: 'tg-hours' }, hours.map(h => el('div', { class: 'tg-h', style: `height:${HH}px` }, pad(h) + ':00'))), cols));
   }
+  function mount(node, ...kids) {
+    kids.flat(Infinity).forEach(k => { if (k != null && k !== false) node.append(k instanceof Node ? k : String(k)); });
+    return node;
+  }
   function viewKalender() {
     const t = todayS(), v = S.calView, sel = S.calSel;
     let title, shift, body;
@@ -761,15 +765,26 @@
       body = monthGrid(t);
     }
     const unit = v === 'woche' ? 'Woche' : v === 'tag' ? 'Tag' : 'Monat';
+    // Wischen: nach links = weiter, nach rechts = zurück (mit kurzer Schiebe-Animation)
+    const go = n => { S.calAnim = n > 0 ? 'cal-in-r' : 'cal-in-l'; shift(n); };
+    const anim = S.calAnim; S.calAnim = null;
+    const card = el('section', { class: 'card cal-card' + (anim ? ' ' + anim : '') });
+    let sx = null, sy = 0;
+    card.addEventListener('touchstart', e => { if (e.touches.length !== 1) { sx = null; return; } sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+    card.addEventListener('touchend', e => {
+      if (sx === null) return;
+      const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; sx = null;
+      if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) go(dx < 0 ? 1 : -1);
+    }, { passive: true });
     const evs = eventsOn(sel);
     const tks = S.data.tasks.filter(x => x.due_date === sel).sort(byDue);
     const sts = S.data.study_items.filter(x => x.planned_date === sel);
     const empty = !evs.length && !tks.length && !sts.length;
     return el('div', { class: 'cal-layout' + (v === 'tag' ? ' with-side' : '') },
-      el('section', { class: 'card cal-card' },
+      mount(card,
         el('div', { class: 'cal-head' },
-          el('button', { class: 'ghost nav-btn', 'aria-label': (v === 'woche' ? 'Vorige ' : 'Voriger ') + unit, onclick: () => shift(-1) }, icon('left', 16)),
-          el('button', { class: 'ghost nav-btn', 'aria-label': (v === 'woche' ? 'Nächste ' : 'Nächster ') + unit, onclick: () => shift(1) }, icon('right', 16)),
+          el('button', { class: 'ghost nav-btn', 'aria-label': (v === 'woche' ? 'Vorige ' : 'Voriger ') + unit, onclick: () => go(-1) }, icon('left', 16)),
+          el('button', { class: 'ghost nav-btn', 'aria-label': (v === 'woche' ? 'Nächste ' : 'Nächster ') + unit, onclick: () => go(1) }, icon('right', 16)),
           el('button', { class: 'ghost', onclick: () => { S.calMonth = monthStart(t); S.calSel = t; render(); } }, 'Heute'),
           el('h2', {}, title),
           el('div', { class: 'cal-seg', role: 'group', 'aria-label': 'Ansicht' },
