@@ -102,6 +102,7 @@
       if (!listening) return;
       listening = false;
       if (hasNative) {
+        if (watch) { clearInterval(watch); watch = null; }
         Cap.nativePromise('SpeechRecognition', 'stop', {}).catch(() => {});
         // kurz auf das letzte Ergebnis warten, dann aufräumen
         setTimeout(() => { commit(); show(); nativeSubs.forEach(s => s.remove()); nativeSubs = []; finishUi(); }, 700);
@@ -118,25 +119,45 @@
           if (p.speechRecognition !== 'granted') { status.textContent = 'Ohne Mikrofon-Erlaubnis geht es nicht. Du kannst sie in den Android-Einstellungen bei der App „Organizer“ erlauben.'; return; }
         } catch (e) { status.textContent = 'Mikrofon-Erlaubnis: ' + (e.message || e); return; }
         nativeSubs = [
-          Cap.addListener('SpeechRecognition', 'partialResults', d => { if (listening && d && d.matches && d.matches[0]) { current = d.matches[0]; show(); } }),
-          Cap.addListener('SpeechRecognition', 'listeningState', d => { if (d && d.status === 'stopped' && listening) setTimeout(nextNative, 600); })
+          Cap.addListener('SpeechRecognition', 'partialResults', d => { if (listening && d && d.matches && d.matches[0]) { current = d.matches[0]; lastActivity = Date.now(); show(); } }),
+          Cap.addListener('SpeechRecognition', 'listeningState', d => { if (d && d.status === 'started') lastActivity = Date.now(); })
         ];
       }
       listening = true;
       setMicUi(true);
       status.textContent = 'Ich höre zu … Sprich in Ruhe, Pausen sind kein Problem. Tipp auf „Fertig“, wenn du alles gesagt hast.';
-      if (hasNative) nextNative(); else startWeb();
+      if (hasNative) { nextNative(); startWatch(); } else startWeb();
     }
-    // Android beendet die Erkennung nach jeder Sprechpause. Solange Tim nicht „Fertig“ getippt hat,
-    // starten wir sie einfach neu und hängen den Text an.
-    let nativeBusy = false, lastStart = 0;
+    // Android beendet die Erkennung nach jeder Sprechpause, manchmal auch mit einem Fehler,
+    // den das Plugin nicht mehr meldet. Deshalb schaut ein Wächter alle 0,4 s nach, ob noch
+    // zugehört wird, und startet die Erkennung neu, solange Tim nicht „Fertig“ getippt hat.
+    // Der schon erkannte Text bleibt dabei erhalten und neuer Text wird angehängt.
+    let nativeBusy = false, lastActivity = 0, gapSince = 0, watch = null, checking = false;
     function nextNative() {
-      if (!listening || nativeBusy || Date.now() - lastStart < 1000) return;
-      nativeBusy = true; lastStart = Date.now();
+      if (!listening || nativeBusy) return;
+      nativeBusy = true;
       commit(); show();
+      lastActivity = Date.now(); gapSince = 0;
       Cap.nativePromise('SpeechRecognition', 'start', { language: 'de-DE', partialResults: true, popup: false, maxResults: 1 })
-        .catch(() => { if (listening) setTimeout(nextNative, 400); })  // z. B. „nichts erkannt“ nach Stille: weiter zuhören
+        .catch(() => {})  // Fehler fängt der Wächter ab
         .finally(() => { nativeBusy = false; });
+    }
+    function startWatch() {
+      if (watch) clearInterval(watch);
+      watch = setInterval(async () => {
+        if (!listening) { clearInterval(watch); watch = null; return; }
+        if (nativeBusy || checking) return;
+        checking = true;
+        let on = false;
+        try { const r = await Cap.nativePromise('SpeechRecognition', 'isListening', {}); on = !!(r && r.listening); } catch (e) { on = false; }
+        checking = false;
+        if (!listening) return;
+        // läuft noch und hat in den letzten 15 s etwas gehört: alles gut
+        if (on && Date.now() - lastActivity < 15000) { gapSince = 0; return; }
+        // gestoppt (oder hängt): kurz warten, damit das letzte Ergebnis noch ankommt, dann neu starten
+        if (!gapSince) { gapSince = Date.now(); return; }
+        if (Date.now() - gapSince >= 500) nextNative();
+      }, 400);
     }
     function startWeb() {
       current = '';
