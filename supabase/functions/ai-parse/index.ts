@@ -5,6 +5,7 @@
 // die App speichert sie dann mit Tims eigener Anmeldung.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import Anthropic from "npm:@anthropic-ai/sdk";
+import { createClient } from "npm:@supabase/supabase-js@2";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -48,7 +49,10 @@ const SCHEMA = {
 };
 
 const SYSTEM = `Du bist der Eingabe-Assistent in Tims persönlichem Organizer (Student, Deutschland, Zeitzone Europe/Berlin).
-Tim sagt oder tippt einen Satz. Er kann von einer Spracherkennung stammen und Hörfehler enthalten.
+Tim sagt oder tippt einen Satz. Er stammt oft von der Android-Spracherkennung und kann Hörfehler enthalten:
+falsch geschriebene oder ähnlich klingende Wörter, englische Schreibweisen, fehlende Satzzeichen, Zahlen als Wörter
+(z. B. "bohlen", "Bowling" oder "Bolen" für "Bowlen", "achtundzwanzigsten zwölften" für 28.12.). Deute so etwas nach Klang und Sinn
+und schreibe den Titel richtig. Ein Datum plus irgendeine Tätigkeit oder ein Name ergibt einen Termin, auch wenn das Wort selten ist.
 Zerlege ihn in einzelne Einträge:
 - "task": Aufgabe, etwas zu erledigen. date = Fälligkeit (YYYY-MM-DD) oder null.
 - "event": Termin mit Zeitpunkt. date = Tag, start_time/end_time als HH:MM (24 h) oder null. Ohne Uhrzeit: all_day = true.
@@ -67,6 +71,14 @@ Regeln:
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ error: "Nur POST erlaubt." }, 405);
+
+  // Nur angemeldete Nutzer dürfen die KI benutzen (der öffentliche Publishable Key allein reicht nicht).
+  const auth = req.headers.get("Authorization") || "";
+  const token = auth.replace(/^Bearer\s+/i, "");
+  if (!token) return json({ error: "Bitte zuerst anmelden." }, 401);
+  const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY") || req.headers.get("apikey") || "");
+  const { data: who, error: whoErr } = await sb.auth.getUser(token);
+  if (whoErr || !who?.user) return json({ error: "Bitte zuerst anmelden." }, 401);
 
   const apiKey = Deno.env.get("ANTHROPIC_API_KEY");
   if (!apiKey) return json({ error: "Der KI-Schlüssel fehlt noch. Bitte ANTHROPIC_API_KEY in Supabase als Secret anlegen." }, 503);
@@ -90,7 +102,7 @@ Tims Eingabe:
     const msg = await client.messages.create({
       model: "claude-haiku-5-5",
       max_tokens: 4000,
-      output_config: { effort: "low", format: { type: "json_schema", schema: SCHEMA } },
+      output_config: { effort: "medium", format: { type: "json_schema", schema: SCHEMA } },
       system: SYSTEM,
       messages: [{ role: "user", content: context }],
     } as Anthropic.MessageCreateParamsNonStreaming);

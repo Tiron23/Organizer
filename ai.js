@@ -230,13 +230,13 @@
   }
 
   /* ---------- Fenster zum Tippen (Ersatz, wenn es keine Spracherkennung gibt, und für „Text ändern“) ---------- */
-  function openTyping(initial) {
+  function openTyping(initial, note) {
     const A = App();
     if (!A) return;
     const { el } = A;
     const input = el('textarea', { rows: 3, class: 'ai-input', placeholder: 'z. B. „Morgen 14 Uhr Zahnarzt und bis Freitag Übungsblatt Mathe abgeben“', 'aria-label': 'Was soll eingetragen werden?' });
     input.value = initial || '';
-    const status = el('p', { class: 'ai-status' });
+    const status = el('p', { class: 'ai-status' }, note || '');
     const goBtn = el('button', { class: 'btn', type: 'submit' }, '✨ Weiter');
     const form = el('form', { onsubmit: e => { e.preventDefault(); go(); } },
       input,
@@ -315,7 +315,8 @@
     try {
       const items = await parse(text);
       hideBubble(); setState(btn, 'idle');
-      if (!items.length) { A.toast('Daraus konnte ich nichts eintragen. Versuch es etwas genauer.', null, 4000); return; }
+      // nichts gefunden: den verstandenen Text zeigen, damit man sieht, ob schon die Spracherkennung falsch gehört hat
+      if (!items.length) { openTyping(text, 'Daraus konnte ich nichts eintragen. So habe ich dich verstanden. Korrigier den Text und tipp auf „Weiter“.'); return; }
       confirmItems(items, text);
     } catch (err) {
       console.error(err);
