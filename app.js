@@ -556,7 +556,6 @@
       .sort((a, b) => a.planned_date.localeCompare(b.planned_date));
     const evToday = eventsOn(t), evTomorrow = eventsOn(tm);
     const imp = upcomingImportant(t), ex = imp[0];
-    const soon = imp.filter(e => daysUntil(evStart(e)) <= 14);
     const h = new Date().getHours();
     const greet = h < 11 ? 'Guten Morgen' : h < 18 ? 'Hallo' : 'Guten Abend';
     // Dein Tag: alle Termine und Aufgaben von heute gleich groß untereinander (Termine nach Uhrzeit, dann Aufgaben)
@@ -569,12 +568,10 @@
         ? [evToday.map(e => { const r = eventRow(e); if (isPast(e)) r.classList.add('past'); return r; }), tasks.map(taskRow)]
         : hint(greet + '! Heute steht nichts an.'),
       evTomorrow.length ? [el('div', { class: 'group-title' }, 'Morgen'), evTomorrow.map(eventRow)] : null);
-    const exSoon = ex && daysUntil(evStart(ex)) <= 7;
-    const examTile = el('a', { class: 'tile stat-tile' + (exSoon ? ' alert' : ''), href: '#klausuren' },
-      el('div', { class: 'tile-head' }, icon('klausuren', 15), el('span', {}, ex ? (KINDS[ex.kind] || {}).label : 'Klausuren')),
-      el('div', { class: 'big' }, ex ? dayCount(evStart(ex)) : '–'),
-      el('div', { class: 'sub' }, ex ? ex.title + ' · ' + fmtShort(evStart(ex)) : 'Keine Klausur geplant'));
-    const openTile = el('a', { class: 'tile stat-tile', href: '#aufgaben' },
+    const examsTile = tile('soon-tile exams-tile', 'Klausuren & Abgaben', 'klausuren',
+      imp.length ? imp.slice(0, 5).map(examRow) : hint('Keine Klausuren oder Abgaben geplant.'),
+      el('a', { class: 'tile-link', href: '#klausuren' }, 'Alle'));
+    const openTile = el('a', { class: 'tile stat-tile open-tile', href: '#aufgaben' },
       el('div', { class: 'tile-head' }, icon('aufgaben', 15), el('span', {}, 'Offen')),
       el('div', { class: 'big' }, tasks.length),
       el('div', { class: 'sub' + (overdue ? ' red' : '') }, overdue ? overdue + ' überfällig' : tasks.length ? 'für heute' : 'alles erledigt'));
@@ -585,11 +582,10 @@
           study.length ? study.map(studyRow) : hint('Heute nichts geplant.'),
           tileAdd('Lerneinheit hinzufügen', () => editStudy(null, { planned_date: t })))),
       el('div', { class: 'bcol' },
-        el('div', { class: 'pair' }, examTile, openTile),
+        examsTile,
+        openTile,
         tile('week-tile', 'Diese Woche', 'kalender', weekStrip(t)),
-        window.OrganizerTravel ? window.OrganizerTravel.tile() : null,
-        soon.length > 1 ? tile('soon-tile', 'Bald wichtig', 'klausuren', soon.slice(0, 4).map(examRow),
-          el('a', { class: 'tile-link', href: '#klausuren' }, 'Alle')) : null),
+        window.OrganizerTravel ? window.OrganizerTravel.tile() : null),
       el('div', { class: 'bcol bcol3' },
         window.OrganizerAusfaelle ? window.OrganizerAusfaelle.tile() : null));
   }

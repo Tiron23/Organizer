@@ -664,3 +664,10 @@ input:not([type=checkbox]):not([type=color]), select, textarea { background: var
   .bento { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1fr); }
   .bcol3 { grid-column: auto; }
 }
+/* Klausur-Kachel als Liste aller Klausuren und Abgaben (22.12.2026) */
+.open-tile { --tc: #3b82f6; }
+.exams-tile .row.exam { padding: 8px 0; }
+@media (max-width: 760px) {
+  .bento > .bcol > .exams-tile { order: 2; }
+  .bento > .bcol > .open-tile { order: 2; }
+}
