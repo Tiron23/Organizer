@@ -18,8 +18,15 @@
   const T = {
     route: (() => { try { return localStorage.getItem('travelRoute') || ''; } catch (e) { return ''; } })(),
     result: null, error: null, loading: false, at: 0,
-    pos: null, near: null, geoAsked: false, node: null, timer: null
+    pos: null, near: null, geoAsked: false, node: null, timer: null, hereOpen: false
   };
+  const HERE = [
+    { id: 'home_here', label: 'Nach Hause' },
+    { id: 'here_west', label: 'Frankfurt West' },
+    { id: 'here_riedberg', label: 'Riedberg' },
+    { id: 'here_westend', label: 'Westend' }
+  ];
+  const isHere = r => r === 'home_here' || /^here_/.test(r);
 
   const pad = n => String(n).padStart(2, '0');
   const hm = s => { const d = new Date(s); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
@@ -40,23 +47,25 @@
   }
 
   /* ---------- Standort ---------- */
-  function locate(ask) {
-    if (!navigator.geolocation || (T.geoAsked && !ask)) return;
+  // target: Strecke ab Standort (z. B. 'home_here'); ohne target nur Vorschlag des passenden Knopfs
+  function locate(target) {
+    if (!navigator.geolocation || (T.geoAsked && !target)) return;
     T.geoAsked = true;
+    if (target) { T.route = target; T.loading = true; T.error = null; T.result = null; redraw(); }
     navigator.geolocation.getCurrentPosition(p => {
       T.pos = { lat: p.coords.latitude, lon: p.coords.longitude };
       T.near = Object.keys(SPOTS).find(k => dist(T.pos, SPOTS[k]) <= SPOTS[k].r) || null;
       const sug = ROUTES.find(r => r.near === T.near);
-      if (ask && !sug) { search('home_here'); return; }
-      if (sug && (!T.route || ask)) search(sug.id); else redraw();
-    }, () => { if (ask) { T.error = 'Standort nicht verfügbar. Bitte Standortzugriff erlauben.'; redraw(); } },
+      if (target) { search(target); return; }
+      if (sug && !T.route) search(sug.id); else redraw();
+    }, () => { if (target) { T.loading = false; T.error = 'Standort nicht verfügbar. Bitte Standortzugriff erlauben.'; redraw(); } },
     { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 });
   }
   function autoLocate() {
     // Nur ohne Nachfrage, wenn der Zugriff schon erlaubt ist
     if (T.geoAsked || !navigator.permissions || !navigator.geolocation) return;
     T.geoAsked = true;
-    navigator.permissions.query({ name: 'geolocation' }).then(s => { if (s.state === 'granted') { T.geoAsked = false; locate(false); } }).catch(() => {});
+    navigator.permissions.query({ name: 'geolocation' }).then(s => { if (s.state === 'granted') { T.geoAsked = false; locate(null); } }).catch(() => {});
   }
 
   /* ---------- Abruf ---------- */
@@ -65,10 +74,10 @@
     if (!A) return;
     T.route = route; T.loading = true; T.error = null;
     if (route !== T.result?.route) T.result = null;
-    try { if (route !== 'home_here') localStorage.setItem('travelRoute', route); } catch (e) { /* egal */ }
+    try { if (!isHere(route)) localStorage.setItem('travelRoute', route); } catch (e) { /* egal */ }
     redraw();
     const body = { route };
-    if (route === 'home_here' && T.pos) { body.lat = T.pos.lat; body.lon = T.pos.lon; }
+    if (isHere(route) && T.pos) { body.lat = T.pos.lat; body.lon = T.pos.lon; }
     try {
       const { data, error } = await A.sb.functions.invoke('rmv-trip', { body });
       if (error) {
@@ -89,13 +98,15 @@
   function schedule() {
     clearTimeout(T.timer);
     T.timer = setTimeout(() => {
-      if (T.route && T.node && document.body.contains(T.node) && !document.hidden) search(T.route);
+      if (T.route && T.node && document.body.contains(T.node) && !document.hidden) refresh();
       else schedule();
     }, REFRESH_MS);
   }
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && T.route && T.node && document.body.contains(T.node) && Date.now() - T.at > 30000) search(T.route);
+    if (!document.hidden && T.route && T.node && document.body.contains(T.node) && Date.now() - T.at > 30000) refresh();
   });
+  // Ab Standort: Standort neu holen, sonst einfach neu suchen
+  function refresh() { if (isHere(T.route)) { T.geoAsked = false; locate(T.route); } else search(T.route); }
 
   /* ---------- Darstellung ---------- */
   function timeEl(el, plan, rt, cancelled) {
@@ -132,25 +143,31 @@
       onclick: () => search(r.id)
     }, r.label));
     btns.push(el('button', {
-      class: 'tv-btn' + (T.route === 'home_here' ? ' on' : ''), title: 'Mit Standort: passende Strecke von hier',
-      onclick: () => locate(true)
-    }, 'Von hier'));
+      class: 'tv-btn' + (isHere(T.route) || T.hereOpen ? ' on' : ''), title: 'Ab deinem Standort', 'aria-expanded': String(T.hereOpen),
+      onclick: () => { T.hereOpen = !T.hereOpen; redraw(); }
+    }, 'Von hier …'));
+    const here = T.hereOpen ? el('div', { class: 'tv-btns tv-here' }, el('span', {}, 'Von hier nach:'),
+      HERE.map(h => el('button', { class: 'tv-btn' + (T.route === h.id ? ' on' : ''), onclick: () => { T.geoAsked = false; locate(h.id); } }, h.label))) : null;
     let body;
     if (T.error) body = el('p', { class: 'hint tv-err' }, T.error);
     else if (T.loading && !T.result) body = el('p', { class: 'hint' }, 'Suche Verbindungen …');
     else if (T.result) {
       const trips = T.result.trips || [];
-      const upcoming = trips.filter(t => new Date(t.legs[t.legs.length - 1].arrRt || t.legs[t.legs.length - 1].arr) > Date.now()).slice(0, 3);
+      const firstRide = t => t.legs.find(l => l.type === 'ride') || t.legs[0];
+      const upcoming = trips.filter(t => { const f = firstRide(t); return new Date(f.depRt || f.dep) > Date.now() - 60000; }).slice(0, 3);
       body = upcoming.length
         ? [el('div', { class: 'tv-head' }, T.result.from + ' → ' + T.result.to,
             el('span', {}, (T.loading ? 'aktualisiere …' : 'Stand ' + hm(T.result.fetchedAt)))),
-          upcoming.map((t, i) => tripEl(el, t, i === 0))]
+          upcoming.map((t, i) => tripEl(el, t, i === 0)),
+          T.result.source === 'transitous' ? el('div', { class: 'tv-src' }, 'Daten: ',
+            el('a', { href: 'https://transitous.org/sources/', target: '_blank', rel: 'noopener' }, 'Transitous'),
+            ' (übergangsweise, bis der RMV-Schlüssel da ist)') : null]
         : el('p', { class: 'hint' }, 'Keine Verbindung gefunden.');
     } else body = el('p', { class: 'hint' }, sug ? 'Du bist in der Nähe. Tippe auf „' + sug.label + '“.' : 'Wähle, wohin du willst.');
-    const refresh = T.route ? el('button', { class: 'tile-add', title: 'Aktualisieren', 'aria-label': 'Aktualisieren', onclick: () => search(T.route) }, '↻') : null;
+    const refreshBtn = T.route ? el('button', { class: 'tile-add', title: 'Aktualisieren', 'aria-label': 'Aktualisieren', onclick: refresh }, '↻') : null;
     return el('section', { class: 'tile wide tv' },
-      el('div', { class: 'tile-head' }, trainIcon(), el('span', {}, 'Unterwegs'), refresh),
-      el('div', { class: 'tv-btns' }, btns), body);
+      el('div', { class: 'tile-head' }, trainIcon(), el('span', {}, 'Unterwegs'), refreshBtn),
+      el('div', { class: 'tv-btns' }, btns), here, body);
   }
   function redraw() {
     if (!T.node || !document.body.contains(T.node)) return;
@@ -163,7 +180,7 @@
     if (!window.OrganizerApp) return null;
     autoLocate();
     T.node = build();
-    if (T.route && !T.loading && Date.now() - T.at > REFRESH_MS) setTimeout(() => search(T.route), 0);
+    if (T.route && !T.loading && Date.now() - T.at > REFRESH_MS) setTimeout(refresh, 0);
     return T.node;
   }
 

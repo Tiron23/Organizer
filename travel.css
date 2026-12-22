@@ -25,3 +25,7 @@
 .tv-time em.ok { color: var(--ok); }
 .tv-stops { color: var(--mut); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .tv-err { color: var(--danger); }
+.tv-here { align-items: center; margin-top: -2px; }
+.tv-here > span { font-size: 13px; color: var(--mut); margin-right: 2px; }
+.tv-src { font-size: 12px; color: var(--mut); margin-top: 6px; }
+.tv-src a { color: inherit; }
