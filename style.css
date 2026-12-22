@@ -674,3 +674,10 @@ input:not([type=checkbox]):not([type=color]), select, textarea { background: var
 /* Plus-Knopf kräftig lila, damit er sich abhebt (22.12.2026) */
 .fab, :root[data-theme=dark] .fab, :root:not([data-theme=light]) .fab { background: linear-gradient(135deg, #7c6cff, #a855f7); color: #fff; border: 0;
   box-shadow: 0 10px 28px rgba(124,108,255,.45), inset 0 1px 0 rgba(255,255,255,.35); }
+/* Kalender wischen: kurze Schiebe-Animation (22.12.2026) */
+@keyframes calInR { from { opacity: .3; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+@keyframes calInL { from { opacity: .3; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
+.cal-card.cal-in-r > :not(.cal-head) { animation: calInR .22s ease-out; }
+.cal-card.cal-in-l > :not(.cal-head) { animation: calInL .22s ease-out; }
+.cal-card { touch-action: pan-y; }
+@media (prefers-reduced-motion: reduce) { .cal-card > * { animation: none !important; } }
