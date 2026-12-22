@@ -597,10 +597,22 @@
     return el('div', { class: 'row exam k-' + e.kind + (n < 0 ? ' past' : '') },
       el('div', { class: 'count' + (n >= 0 && n <= 7 ? ' soon' : '') }, n >= 0 ? el('b', {}, n === 0 ? '!' : n) : '✓', el('span', {}, n === 0 ? 'heute' : n === 1 ? 'Tag' : n > 0 ? 'Tage' : '')),
       el('div', { class: 'grow', onclick: () => editEvent(e) },
-        el('div', { class: 'title' }, el('span', { class: 'kind k-' + e.kind }, k.label), e.title),
+        el('div', { class: 'title' }, el('span', { class: 'kind k-' + e.kind }, k.label), examName(e)),
         el('div', { class: 'meta' },
-          el('span', {}, fmtShort(d) + (e.all_day ? '' : ', ' + fmtTime(e.start_at) + ' Uhr') + ' · ' + countdown(d)),
-          e.location ? el('span', {}, icon('pin', 13), e.location) : null, chip(e.module_id))));
+          el('span', {}, fmtShort(d) + (e.all_day ? '' : ', ' + fmtTime(e.start_at) + ' Uhr')),
+          e.location ? el('span', {}, icon('pin', 13), e.location) : null,
+          examFach(e) && examName(e).toLowerCase().includes(examFach(e).toLowerCase()) ? null : chip(e.module_id))));
+  }
+  // Jede Angabe nur einmal: „Klausur Mathe 1“ beim Modul Mathe 1 wird zu „Mathe 1“ ohne extra Modul-Etikett
+  function examFach(e) { const m = mod(e.module_id); return m ? m.name : null; }
+  function examName(e) {
+    const k = (KINDS[e.kind] || KINDS.termin).label;
+    let t = (e.title || '').trim();
+    const low = t.toLowerCase(), kl = k.toLowerCase();
+    if (low.startsWith(kl)) t = t.slice(k.length).replace(/^[\s:–-]+/, '');
+    const f = examFach(e);
+    if (!t || (f && t.toLowerCase() === f.toLowerCase())) return f || e.title || k;
+    return t;
   }
   function viewKlausuren() {
     const t = todayS();
