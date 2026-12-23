@@ -82,7 +82,7 @@
         rows.push(...data);
         if (data.length < PAGE) break;
       }
-      W.rows = rows; W.tpl = tpl.data; indexPics(); W.loaded = true; W.error = false;
+      W.rows = rows; W.tpl = tpl.data; indexPics(); prefill(); W.loaded = true; W.error = false;
     } catch (e) {
       console.warn('Trainings', e); W.error = true;
     } finally {
@@ -151,11 +151,23 @@
     go({ open: null, ex: null });
     return true;
   }
-  // Leere Sätze zeigen die Werte vom letzten Mal grau an, der Haken übernimmt sie
-  const blank = s => ({ kg: '', reps: '', km: '', min: '', type: s && s.type || '', done: false });
+  // Die Werte vom letzten Mal stehen schon in den Feldern. Geschafft (und gespeichert) ist ein Satz erst mit Haken.
+  const str = v => v == null ? '' : String(v).replace('.', ',');
+  const values = s => ({ kg: str(s.kg), reps: str(s.reps), km: str(s.km), min: s.sec ? str(Math.round(s.sec / 60 * 100) / 100) : '', sec: s.sec });
+  const FIELDS = ['kg', 'reps', 'km', 'min'];
+  const plan = (last, i) => { const s = last[i] || last[last.length - 1] || {}; return Object.assign(values(s), { type: last[i] && s.type || '', done: false }); };
+  // Das Training lief schon, bevor es frühere Werte gab (z. B. vor dem Übernehmen aus Strong): leere Sätze nachfüllen
+  function prefill() {
+    if (!D || !D.isNew) return;
+    D.ex.forEach(x => {
+      if (x.last.length || !(x.last = lastSets(x.name) || []).length) return;
+      if (x.sets.every(s => !s.done && FIELDS.every(k => !s[k]))) { x.timed = isTimed(x.last); x.sets.forEach((s, i) => Object.assign(s, plan(x.last, i))); }
+    });
+    keep();
+  }
   function draftExercise(name, count) {
     const last = lastSets(name) || [];
-    return { name, pic: W.own.get(key(name)), note: '', timed: isTimed(last), last, sets: Array.from({ length: count || last.length || 2 }, (_, i) => blank(last[i])) };
+    return { name, pic: W.own.get(key(name)), note: '', timed: isTimed(last), last, sets: Array.from({ length: count || last.length || 2 }, (_, i) => plan(last, i)) };
   }
   // from: Vorlage oder früheres Training
   function start(from) {
@@ -166,14 +178,13 @@
   }
   function edit(w) {
     if (busy()) return;
-    const str = v => v == null ? '' : String(v).replace('.', ',');
     D = { id: w.id, isNew: false, name: w.name, start: w.started_at, duration: str(w.duration_min), notes: w.notes || '',
       ex: w.exercises.map(x => ({ name: x.name, pic: x.pic, note: x.note || '', timed: isTimed(x.sets), last: [],
-        sets: x.sets.map(s => ({ kg: str(s.kg), reps: str(s.reps), km: str(s.km), min: s.sec ? str(Math.round(s.sec / 60 * 100) / 100) : '', sec: s.sec, type: s.type || '', rpe: s.rpe, done: true })) })) };
+        sets: x.sets.map(s => Object.assign(values(s), { type: s.type || '', rpe: s.rpe, done: true })) })) };
     keep(); go({ open: null, ex: null });
   }
   function result() {
-    return D.ex.map(x => ({ name: x.name, pic: x.pic || undefined, note: x.note.trim() || undefined, sets: x.sets.map(s => {
+    return D.ex.map(x => ({ name: x.name, pic: x.pic || undefined, note: x.note.trim() || undefined, sets: x.sets.filter(s => s.done || !D.isNew).map(s => {
       const min = pos(s.min), o = { kg: num(s.kg), reps: pos(s.reps), km: pos(s.km), sec: min == null ? null : Math.round(min * 60) };
       // Unveränderte Zeit nicht durch das Runden auf Minuten verfälschen
       if (s.sec && min != null && Math.abs(min * 60 - s.sec) < 1) o.sec = s.sec;
@@ -187,7 +198,9 @@
   }
   async function finish(btn) {
     const ex = result();
-    if (!ex.some(x => x.sets.length)) { app().toast('Noch kein Satz eingetragen.'); return; }
+    if (!ex.some(x => x.sets.length)) { app().toast(D.isNew ? 'Noch kein Satz abgehakt.' : 'Noch kein Satz eingetragen.'); return; }
+    const open = D.isNew ? D.ex.flatMap(x => x.sets).filter(s => !s.done && FIELDS.some(k => s[k])).length : 0;
+    if (open && !confirm((open === 1 ? '1 Satz ist' : open + ' Sätze sind') + ' nicht abgehakt und ' + (open === 1 ? 'wird' : 'werden') + ' nicht gespeichert. Training beenden?')) return;
     // Über sechs Stunden wurde das Beenden vergessen, dann lieber keine Dauer als eine falsche
     const ran = Math.max(1, Math.round((Date.now() - new Date(D.start)) / 60000)), typed = pos(D.duration);
     const row = { id: D.id, name: D.name.trim() || 'Training', started_at: D.start, notes: D.notes.trim() || null, exercises: ex,
@@ -218,14 +231,13 @@
   function setRow(x, s, i) {
     const last = x.last[i] || {};
     const prev = x.last[i] ? setText(last).replace(/\u00a0kg| Wdh\./, '') : '–';
-    const g = (v, d) => v == null ? '' : de(v, d);
-    const hints = { kg: g(last.kg), reps: g(last.reps), km: g(last.km), min: last.sec ? de(last.sec / 60) : '' };
     const keys = x.timed ? ['km', 'min'] : ['kg', 'reps'];
     const labels = { kg: 'Gewicht in kg', reps: 'Wiederholungen', km: 'Strecke in km', min: 'Zeit in Minuten' };
     const n = x.sets.slice(0, i + 1).filter(y => y.type !== 'w').length;
-    // Beide Werte eingetragen: Satz gilt als geschafft und die Pause startet. Ohne Neuaufbau, damit der nächste Tipp sitzt.
-    const filled = () => {
-      if (s.done || !D.isNew || !keys.every(k => num(s[k]) != null)) return;
+    // Zuletzt stehen die Wiederholungen (oder Minuten) fest: Satz gilt als geschafft und die Pause startet.
+    // Nur ein geändertes Gewicht hakt noch nichts ab, der Satz kommt ja erst. Ohne Neuaufbau, damit der nächste Tipp sitzt.
+    const filled = k => {
+      if (s.done || !D.isNew || k !== keys[1] || !keys.every(k => num(s[k]) != null)) return;
       s.done = true; startRest(); keep(); paint();
       row.classList.add('done'); row.querySelector('.tr-ok').setAttribute('aria-pressed', 'true');
     };
@@ -233,10 +245,9 @@
       el('button', { type: 'button', class: 'tr-no' + (s.type === 'w' ? ' warm' : ''), title: 'Antippen: Aufwärmsatz an oder aus', 'aria-label': s.type === 'w' ? 'Aufwärmsatz' : 'Satz ' + n,
         onclick: () => { s.type = s.type === 'w' ? '' : 'w'; keep(); draw(); } }, s.type === 'w' ? 'A' : String(n)),
       el('span', { class: 'tr-prev' }, prev),
-      keys.map(k => field(s, k, { onchange: () => filled(), inputmode: 'decimal', placeholder: hints[k] || '–', 'aria-label': labels[k] + ', Satz ' + (i + 1) })),
+      keys.map(k => field(s, k, { onchange: () => filled(k), inputmode: 'decimal', placeholder: '–', 'aria-label': labels[k] + ', Satz ' + (i + 1) })),
       el('button', { type: 'button', class: 'tr-ok', 'aria-pressed': String(!!s.done), 'aria-label': 'Satz geschafft', onclick: () => {
         s.done = !s.done;
-        if (s.done) keys.forEach(k => { if (!s[k] && hints[k]) s[k] = hints[k].replace(/\./g, ''); });
         if (s.done) startRest(); else D.restEnd = null;
         keep(); draw();
       } }, icon('check', 18)),
@@ -247,14 +258,14 @@
     return el('section', { class: 'card tr-ex' },
       el('div', { class: 'card-head' }, thumb(x.name, x.pic), el('h2', {}, x.name),
         el('button', { type: 'button', class: 'tr-x', 'aria-label': x.name + ' entfernen', onclick: () => {
-          if (x.sets.some(s => s.kg || s.reps || s.km || s.min) && !confirm(x.name + ' entfernen?')) return;
+          if (x.sets.some(s => s.done) && !confirm(x.name + ' entfernen?')) return;
           D.ex.splice(i, 1); keep(); draw();
         } }, icon('x', 16))),
       el('div', { class: 'tr-set tr-labels', 'aria-hidden': 'true' }, el('span', {}, 'Satz'), el('span', {}, 'Letztes Mal'), (x.timed ? ['km', 'Min.'] : ['kg', 'Wdh.']).map(t => el('span', {}, t)), el('span', {}), el('span', {})),
       x.sets.map((s, j) => setRow(x, s, j)),
       el('div', { class: 'tr-btns tr-under' }, el('button', { type: 'button', class: 'btn sec small tr-add', onclick: () => {
         const p = x.sets[x.sets.length - 1];
-        x.sets.push(Object.assign(blank(), p ? { kg: p.kg, km: p.km } : {})); keep(); draw();
+        x.sets.push(Object.assign(plan([], 0), p ? { kg: p.kg, reps: p.reps, km: p.km, min: p.min } : {})); keep(); draw();
       } }, '+ Satz'),
         el('button', { type: 'button', class: 'ghost small', onclick: () => { x.timed = !x.timed; keep(); draw(); } }, x.timed ? 'Gewicht statt Zeit' : 'Zeit statt Gewicht')),
       field(x, 'note', { placeholder: 'Notiz zur Übung', 'aria-label': 'Notiz zu ' + x.name }));
@@ -583,7 +594,13 @@
     const now = new Date(), week = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (now.getDay() + 6) % 7);
     const since = d => W.rows.filter(w => new Date(w.started_at) >= d).length;
     const file = el('input', { type: 'file', style: 'display:none', onchange: e => { const f = e.target.files[0]; e.target.value = ''; if (f) importFile(f); } });
+    const strong = el('section', { class: 'card' }, el('div', { class: 'card-head' }, el('h2', {}, 'Aus Strong übernehmen')),
+      el('p', { class: 'hint' }, (W.rows.length ? '' : 'Danach stehen beim Training die Werte vom letzten Mal schon in den Feldern. ') +
+        'In Strong: Einstellungen öffnen, „Export Data“ antippen (am iPhone „Export Strong Data“) und die Datei hier auswählen. Mehrmals geht auch, Doppeltes wird erkannt.'),
+      file, el('button', { class: 'btn sec', disabled: !W.loaded, onclick: () => file.click() }, 'Strong-Datei auswählen'));
+    const first = W.loaded && !W.rows.length; // solange noch nichts da ist, steht das Übernehmen ganz oben
     return el('div', { class: 'tr' },
+      first ? strong : null,
       W.error ? el('p', { class: 'hint' }, 'Deine Trainings konnten nicht geladen werden. ', el('button', { class: 'ghost small', onclick: load }, 'Neu laden')) : null,
       el('div', { class: 'group-title' }, 'Welches Training machst du?'),
       el('div', { class: 'tr-tpls' }, W.tpl.map(templateCard)),
@@ -599,9 +616,7 @@
         el('div', { class: 'seg', role: 'group', 'aria-label': 'Ansicht' }, [['verlauf', 'Verlauf'], ['fortschritt', 'Fortschritt'], ['uebungen', 'Übungen']].map(([id, l]) =>
           el('button', { class: W.tab === id ? 'on' : '', 'aria-pressed': String(W.tab === id), onclick: () => { W.tab = id; draw(); } }, l))),
         W.tab === 'verlauf' ? historyList() : W.tab === 'fortschritt' ? trends() : exerciseList()) : !W.error ? el('p', { class: 'hint' }, W.loaded ? 'Noch keine Trainings.' : 'Lade Trainings …') : null,
-      el('section', { class: 'card' }, el('div', { class: 'card-head' }, el('h2', {}, 'Aus Strong übernehmen')),
-        el('p', { class: 'hint' }, 'In Strong: Einstellungen öffnen, „Export Data“ antippen (am iPhone „Export Strong Data“) und die Datei hier auswählen. Mehrmals geht auch, Doppeltes wird erkannt.'),
-        file, el('button', { class: 'btn sec', disabled: !W.loaded, onclick: () => file.click() }, 'Strong-Datei auswählen')),
+      first ? null : strong,
       el('p', { class: 'hint tr-src' }, 'Übungsbilder: ', el('a', { href: 'https://repdb.co', target: '_blank', rel: 'noopener' }, 'Exercise data by RepDB (repdb.co)'), '. Wadendrücken an der Beinpresse: ', el('a', { href: 'https://github.com/everkinetic/data', target: '_blank', rel: 'noopener' }, 'Everkinetic'), ', ', el('a', { href: 'https://creativecommons.org/licenses/by-sa/4.0/', target: '_blank', rel: 'noopener' }, 'CC BY-SA 4.0'), ', Größe angepasst.'));
   }
   function build() {

@@ -15,7 +15,9 @@
 .tr-set { display: grid; grid-template-columns: 34px minmax(64px, 1.2fr) minmax(0, 1fr) minmax(0, 1fr) 42px 24px; gap: 6px; align-items: center; margin-bottom: 8px; }
 .tr-labels { font-size: 13px; color: var(--mut); text-align: center; margin-bottom: 4px; }
 .tr-set input { text-align: center; font-variant-numeric: tabular-nums; min-height: 44px; }
-.tr-set.done input { border-color: var(--ok); }
+.tr-set.done { background: color-mix(in srgb, var(--ok) 18%, transparent); border-radius: 14px; box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 18%, transparent); }
+.tr-set.done input { border-color: var(--ok); background: transparent; }
+.tr-set.done .tr-prev, .tr-set.done .tr-x { color: var(--fg); }
 .tr-no, .tr-ok, .tr-x { display: grid; place-items: center; height: 44px; padding: 0; border: 0; border-radius: 12px; cursor: pointer; background: var(--acc-soft); color: var(--fg); font-weight: 700; }
 .tr-no.warm { color: var(--warn); }
 .tr-x { background: transparent; color: var(--mut); min-width: 24px; }
