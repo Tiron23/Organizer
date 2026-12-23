@@ -150,7 +150,7 @@
     try { if (t === 'auto') localStorage.removeItem('theme'); else localStorage.setItem('theme', t); } catch (e) { /* egal */ }
     if (t === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t;
     const meta = $('meta[name=theme-color]');
-    if (meta) meta.setAttribute('content', isDark() ? '#111319' : '#eef0f6');
+    if (meta) meta.setAttribute('content', isDark() ? '#000000' : '#f2f2f0');
     syncSystemBars();
     const b = $('#themeBtn');
     if (b) { const x = THEMES.find(z => z[0] === t); b.replaceChildren(icon(x[1], 18)); b.title = 'Darstellung: ' + x[2]; }
@@ -563,10 +563,33 @@
       imp.length ? imp.slice(0, 5).map(examRow) : hint('Keine Klausuren oder Abgaben geplant.'),
       el('a', { class: 'tile-link', href: '#klausuren' }, 'Alle'));
     const openTile = el('a', { class: 'tile stat-tile open-tile', href: '#aufgaben' },
-      el('div', { class: 'tile-head' }, icon('aufgaben', 15), el('span', {}, 'Offen')),
-      el('div', { class: 'big' }, tasks.length),
+      el('div', { class: 'tile-head' }, el('span', {}, 'Offen')),
+      el('div', { class: 'big' }, tasks.length, el('small', {}, tasks.length === 1 ? 'Aufgabe' : 'Aufgaben')),
       el('div', { class: 'sub' + (overdue ? ' red' : '') }, overdue ? overdue + ' überfällig' : tasks.length ? 'für heute' : 'alles erledigt'));
-    return el('div', { class: 'bento' },
+    // Studio-Design: großer Kopfbereich mit Zusammenfassung des Tages und zwei Zahlen-Kacheln
+    const restEv = evToday.filter(e => !isPast(e));
+    const next = restEv.find(e => !e.all_day);
+    const nEv = restEv.length, nTk = tasks.length;
+    const plural = (n, a, b) => n + ' ' + (n === 1 ? a : b);
+    const heroTitle = nEv || nTk
+      ? 'Noch ' + [nEv ? plural(nEv, 'Termin', 'Termine') : null, nTk ? plural(nTk, 'Aufgabe', 'Aufgaben') : null].filter(Boolean).join(' und ')
+      : 'Heute ist frei';
+    const hero = el('section', { class: 'studio-hero' },
+      el('div', { class: 'lbl' }, el('span', {}, fmtLong(t)), el('span', {}, 'KW ' + isoWeek(t))),
+      el('h2', {}, heroTitle),
+      el('p', {}, next ? 'Als Nächstes um ' + fmtTime(next.start_at) + ' ' + next.title + (next.location ? ' in ' + next.location : '') + '.' : greet + '!'),
+      el('div', { class: 'btns' },
+        el('button', { class: 'pill-btn', onclick: openAddMenu }, 'Eintragen'),
+        el('a', { class: 'pill-btn out', href: '#kalender' }, 'Kalender'),
+        el('a', { class: 'pill-btn out', href: '#aufgaben' }, 'To-Do')));
+    const exSoon = ex && daysUntil(evStart(ex)) <= 7;
+    const examStat = el('a', { class: 'tile stat-tile', href: '#klausuren' },
+      el('div', { class: 'tile-head' }, el('span', {}, ex ? 'Nächste ' + (KINDS[ex.kind] || {}).label : 'Klausuren'), exSoon ? el('i', { class: 'stat-dot' }) : null),
+      ex ? el('div', { class: 'big' }, daysUntil(evStart(ex)), el('small', {}, daysUntil(evStart(ex)) === 1 ? 'Tag' : 'Tage')) : el('div', { class: 'big' }, '–'),
+      el('div', { class: 'sub' }, ex ? examName(ex) : 'Nichts geplant'));
+    return el('div', {},
+      el('div', { class: 'hero-row' }, hero, el('div', { class: 'hero-stats' }, examStat, openTile)),
+      el('div', { class: 'bento' },
       el('div', { class: 'bcol' },
         dayTile,
         tile('study-tile', 'Lernplan heute', 'lernplan',
@@ -575,11 +598,15 @@
         window.OrganizerEssen ? window.OrganizerEssen.tile() : null),
       el('div', { class: 'bcol' },
         examsTile,
-        openTile,
         tile('week-tile', 'Diese Woche', 'kalender', weekStrip(t)),
         window.OrganizerTravel ? window.OrganizerTravel.tile() : null),
       el('div', { class: 'bcol bcol3' },
-        window.OrganizerAusfaelle ? window.OrganizerAusfaelle.tile() : null));
+        window.OrganizerAusfaelle ? window.OrganizerAusfaelle.tile() : null)));
+  }
+  function isoWeek(ds) {
+    const d = parse(ds); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + 3 - (d.getDay() + 6) % 7);
+    const w1 = new Date(d.getFullYear(), 0, 4, 12);
+    return 1 + Math.round(((d - w1) / 864e5 - 3 + (w1.getDay() + 6) % 7) / 7);
   }
 
   /* ---------- Ansicht: Klausuren ---------- */
@@ -1195,7 +1222,7 @@
     const mb = $('.more-btn'); if (mb) mb.classList.toggle('on', v.id === 'mehr');
     const md = v.id === 'module' && S.modSel && mod(S.modSel);
     $('#title').textContent = md ? 'Modul' : v.label;
-    $('#subtitle').textContent = v.id === 'heute' ? fmtLong(todayS()) : '';
+    $('#subtitle').textContent = '';
     document.title = v.label + ' · Organizer';
     $('#view').replaceChildren(v.fn());
   }
