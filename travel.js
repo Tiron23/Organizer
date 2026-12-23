@@ -154,7 +154,15 @@
     else if (T.result) {
       const trips = T.result.trips || [];
       const firstRide = t => t.legs.find(l => l.type === 'ride') || t.legs[0];
-      const upcoming = trips.filter(t => { const f = firstRide(t); return new Date(f.depRt || f.dep) > Date.now() - 60000; }).slice(0, 3);
+      const depOf = t => { const f = firstRide(t); return new Date(f.depRt || f.dep).getTime(); };
+      // Nach Abfahrt sortiert; ausgefallene Verbindungen bleiben sichtbar, bis 3 fahrbare dabei sind
+      const upcoming = [];
+      let good = 0;
+      for (const t of trips.filter(t => depOf(t) > Date.now() - 60000).sort((a, b) => depOf(a) - depOf(b))) {
+        if (good >= 3) break;
+        upcoming.push(t);
+        if (!t.cancelled && t.reachable) good++;
+      }
       body = upcoming.length
         ? [el('div', { class: 'tv-head' }, T.result.from + ' → ' + T.result.to,
             el('span', {}, (T.loading ? 'aktualisiere …' : 'Stand ' + hm(T.result.fetchedAt)))),
