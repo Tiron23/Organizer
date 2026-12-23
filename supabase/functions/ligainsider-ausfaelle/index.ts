@@ -73,11 +73,24 @@ function diff(prev: Player[], cur: Player[]) {
 
 const line = (p: Player) => `- ${p.name} (${p.club}): ${p.type}${p.reason ? ", " + p.reason : ""}${p.news ? ", News: " + p.news : ""}${p.since ? ", fehlt seit " + p.since : ""}`;
 
+// "Fehlt seit" in Tage umrechnen, z. B. "1 Monat und 2 Tagen" -> 32. Leer (z. B. Sperren) -> 0.
+function sinceDays(s: string): number {
+  let d = 0;
+  for (const m of s.matchAll(/(\d+)\s*(Jahr|Monat|Woche|Tag)/gi)) {
+    const n = Number(m[1]), u = m[2].toLowerCase();
+    d += n * (u === "jahr" ? 365 : u === "monat" ? 30 : u === "woche" ? 7 : 1);
+  }
+  return d;
+}
+// Ligainsider listet manchmal uralte Einträge (z. B. "seit 9 Jahren"). Als neu zählt deshalb nur,
+// wer höchstens so lange fehlt.
+const MAX_NEW_DAYS = 30;
+
 // Neu heißt: heute neu auf der Liste, oder die Art des Ausfalls hat sich geändert (z. B. angeschlagen -> verletzt),
-// außer wenn es nur ins Aufbautraining geht (das ist eher eine gute Nachricht).
+// außer wenn es nur ins Aufbautraining geht (das ist eher eine gute Nachricht). Immer nur frische Ausfälle.
 function fresh(d: ReturnType<typeof diff>): Player[] {
   const worse = d.changed.filter((p) => p.type !== p.before!.type && !/aufbau/i.test(p.type));
-  return [...d.added, ...worse.map(({ before: _b, ...p }) => p)];
+  return [...d.added, ...worse.map(({ before: _b, ...p }) => p)].filter((p) => sinceDays(p.since) <= MAX_NEW_DAYS);
 }
 
 async function summarize(apiKey: string, list: Player[]): Promise<string | null> {
