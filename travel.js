@@ -125,10 +125,11 @@
     const bad = t.cancelled || !t.reachable;
     return el('div', { class: 'tv-trip' + (first ? ' first' : '') + (bad ? ' bad' : '') },
       el('div', { class: 'tv-main' },
-        el('b', {}, hm(depRt) + ' → ' + hm(arrRt)),
+        el('b', { class: t.cancelled ? 'x' : '' }, hm(depRt) + ' → ' + hm(arrRt)),
+        !t.cancelled && rides.length && delay(rides[rides.length - 1].arr, rides[rides.length - 1].arrRt) > 0 ? el('em', { class: 'tv-late' }, 'Ankunft +' + delay(rides[rides.length - 1].arr, rides[rides.length - 1].arrRt)) : null,
         el('span', { class: 'tv-sub' },
           (dur != null ? dur + ' Min · ' : '') + (t.changes ? t.changes + (t.changes === 1 ? ' Umstieg' : ' Umstiege') : 'direkt') +
-          (leaveIn >= 0 && first ? ' · los in ' + leaveIn + ' Min' : '')),
+          (leaveIn >= 0 && first && !bad ? ' · los in ' + leaveIn + ' Min' : '')),
         t.cancelled ? el('span', { class: 'tv-warn' }, 'Fällt aus') : !t.reachable ? el('span', { class: 'tv-warn' }, 'Anschluss wackelt') : null),
       el('div', { class: 'tv-legs' }, rides.map(l => el('div', { class: 'tv-leg' + (l.cancelled ? ' x' : '') },
         el('span', { class: 'tv-line' + (/^S/.test(l.line) ? ' s' : /^U/.test(l.line) ? ' u' : /^(RB|RE)/.test(l.line) ? ' r' : '') }, l.line || l.cat || '?'),
@@ -155,14 +156,8 @@
       const trips = T.result.trips || [];
       const firstRide = t => t.legs.find(l => l.type === 'ride') || t.legs[0];
       const depOf = t => { const f = firstRide(t); return new Date(f.depRt || f.dep).getTime(); };
-      // Nach Abfahrt sortiert; ausgefallene Verbindungen bleiben sichtbar, bis 3 fahrbare dabei sind
-      const upcoming = [];
-      let good = 0;
-      for (const t of trips.filter(t => depOf(t) > Date.now() - 60000).sort((a, b) => depOf(a) - depOf(b))) {
-        if (good >= 3) break;
-        upcoming.push(t);
-        if (!t.cancelled && t.reachable) good++;
-      }
+      // Die nächsten 3 nach Abfahrt, egal über welchen Weg; Ausfälle bleiben durchgestrichen sichtbar
+      const upcoming = trips.filter(t => depOf(t) > Date.now() - 60000).sort((a, b) => depOf(a) - depOf(b)).slice(0, 3);
       body = upcoming.length
         ? [el('div', { class: 'tv-head' }, T.result.from + ' → ' + T.result.to,
             el('span', {}, (T.loading ? 'aktualisiere …' : 'Stand ' + hm(T.result.fetchedAt)))),

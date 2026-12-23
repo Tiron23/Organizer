@@ -29,3 +29,6 @@
 .tv-here > span { font-size: 13px; color: var(--mut); margin-right: 2px; }
 .tv-src { font-size: 12px; color: var(--mut); margin-top: 6px; }
 .tv-src a { color: inherit; }
+.tv-main b.x { text-decoration: line-through; }
+.tv-late { font-style: normal; font-size: 12px; font-weight: 600; color: var(--danger); }
+.tv-trip.bad .tv-legs { opacity: .75; }
