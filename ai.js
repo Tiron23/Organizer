@@ -1,8 +1,8 @@
 'use strict';
 /* KI-Eingabe
    Der lila Knopf unten rechts ist ein Sprachknopf: antippen, sprechen (Pausen sind erlaubt),
-   nochmal antippen. Dann macht die Supabase-Funktion "ai-parse" daraus Aufgaben, Termine
-   und Lerneinheiten. Ein Fenster zeigt die Vorschläge, Tim kann sie ändern oder entfernen,
+   nochmal antippen. Dann macht die Supabase-Funktion "ai-parse" daraus Aufgaben, Termine,
+   Lerneinheiten und Gegessenes (sucht essen.js in den Lebensmittel-Datenbanken). Ein Fenster zeigt die Vorschläge, Tim kann sie ändern oder entfernen,
    gespeichert wird erst nach „Eintragen“.
    Ohne Spracherkennung (z. B. Firefox) öffnet der Knopf ein Fenster zum Tippen. */
 (function () {
@@ -70,14 +70,16 @@
     const A = App();
     const now = new Date();
     const { data, error } = await A.sb.functions.invoke('ai-parse', {
-      body: { text, today: A.todayS(), weekday: WEEKDAYS[now.getDay()], now: pad(now.getHours()) + ':' + pad(now.getMinutes()), modules: A.S.data.modules.map(m => ({ id: m.id, name: m.name })) }
+      body: { text, food: !!window.OrganizerEssen, today: A.todayS(), weekday: WEEKDAYS[now.getDay()], now: pad(now.getHours()) + ':' + pad(now.getMinutes()), modules: A.S.data.modules.map(m => ({ id: m.id, name: m.name })) }
     });
     if (error) {
       let msg = error.message;
       try { const j = await error.context.json(); if (j && j.error) msg = j.error; } catch (e) { /* keine JSON-Antwort */ }
       throw new Error(msg);
     }
-    return ((data && data.items) || []).map(it => ({ ...it, type: TABLE[it.type] ? it.type : 'task' }));
+    const items = ((data && data.items) || []).map(it => ({ ...it, type: TABLE[it.type] ? it.type : 'task' }));
+    const foods = window.OrganizerEssen && data && data.foods && data.foods.length ? await window.OrganizerEssen.aiFoods(data.foods) : [];
+    return items.concat(foods.map(food => ({ type: 'food', food })));
   }
 
   /* ---------- Spracherkennung ----------
@@ -215,30 +217,43 @@
       saveBtn.disabled = !n;
     }
     rows.forEach(r => {
+      if (r.it.type === 'food') { addFood(r); return; }
       const title = el('input', { class: 'ai-title', type: 'text', value: r.it.title || '', 'aria-label': 'Titel', oninput: () => { r.it.title = title.value; } });
       const m = r.it.module_id ? S.data.modules.find(x => x.id === r.it.module_id) : null;
-      const rm = el('button', { class: 'ghost ai-undo', type: 'button', 'aria-label': 'Entfernen', onclick: () => {
-        r.keep = !r.keep; line.classList.toggle('undone', !r.keep); rm.textContent = r.keep ? '✕' : '↺'; rm.title = r.keep ? 'Entfernen' : 'Doch eintragen'; refresh();
-      } }, '✕');
-      rm.title = 'Entfernen';
       const when = el('span', {}, describe(r.it));
       const dest = el('select', { class: 'ai-dest', 'aria-label': 'Wohin', onchange: () => { setDest(r.it, dest.value); when.textContent = describe(r.it); } },
         DEST.map(([v, l]) => el('option', { value: v }, l)));
       dest.value = destOf(r.it);
       const line = el('div', { class: 'ai-item' },
         el('div', { class: 'ai-txt' }, dest, title,
-          el('small', {}, when, m ? el('span', { class: 'chip', style: `--c:${m.color || '#888'}` }, el('i'), m.name) : null)),
-        rm);
+          el('small', {}, when, m ? el('span', { class: 'chip', style: `--c:${m.color || '#888'}` }, el('i'), m.name) : null)));
+      line.append(removeButton(r, line));
       list.append(line);
     });
+    function addFood(r) {
+      const line = el('div', { class: 'ai-item' }, window.OrganizerEssen.aiLine(r.it.food));
+      line.append(removeButton(r, line));
+      list.append(line);
+    }
+    function removeButton(r, line) {
+      const rm = el('button', { class: 'ghost ai-undo', type: 'button', title: 'Entfernen', 'aria-label': 'Entfernen', onclick: () => {
+        r.keep = !r.keep; line.classList.toggle('undone', !r.keep); rm.textContent = r.keep ? '✕' : '↺'; rm.title = r.keep ? 'Entfernen' : 'Doch eintragen'; refresh();
+      } }, '✕');
+      return rm;
+    }
     refresh();
     document.body.append(bg);
     async function save() {
+      const bad = rows.map(r => r.keep && r.it.type === 'food' ? window.OrganizerEssen.aiCheck(r.it.food) : '').find(Boolean);
+      if (bad) { errLine.textContent = bad; return; }
       saveBtn.disabled = true; errLine.textContent = '';
       let ok = 0;
       for (const r of rows) {
         if (!r.keep) continue;
-        const row = await A.dbInsert(TABLE[r.it.type], toRow(r.it, today));
+        let row;
+        if (r.it.type === 'food') {
+          try { await window.OrganizerEssen.aiSave(r.it.food); row = true; } catch (e) { console.error(e); }
+        } else row = await A.dbInsert(TABLE[r.it.type], toRow(r.it, today));
         if (row) { ok++; r.keep = false; }
       }
       if (rows.some(r => r.keep)) { errLine.textContent = 'Nicht alles konnte gespeichert werden. Nochmal versuchen?'; refresh(); return; }
@@ -252,7 +267,7 @@
     const A = App();
     if (!A) return;
     const { el } = A;
-    const input = el('textarea', { rows: 3, class: 'ai-input', placeholder: 'z. B. „Morgen 14 Uhr Zahnarzt und bis Freitag Übungsblatt Mathe abgeben“', 'aria-label': 'Was soll eingetragen werden?' });
+    const input = el('textarea', { rows: 3, class: 'ai-input', placeholder: 'z. B. „Morgen 14 Uhr Zahnarzt und bis Freitag Übungsblatt Mathe abgeben“ oder „2 Eier und 1 Brötchen“', 'aria-label': 'Was soll eingetragen werden?' });
     input.value = initial || '';
     const status = el('p', { class: 'ai-status' }, note || '');
     const goBtn = el('button', { class: 'btn', type: 'submit' }, '✨ Weiter');

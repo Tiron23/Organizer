@@ -4,7 +4,8 @@
    Lebensmittel kommen aus zwei Quellen:
    - lebensmittel.json: Grundnahrungsmittel und Gerichte aus dem Bundeslebensmittelschlüssel, Suche direkt auf dem Gerät
    - Open Food Facts: Markenprodukte, nur auf Knopfdruck oder per Barcode (die Suche dort ist auf 10 Anfragen pro Minute begrenzt)
-   Aufruf aus app.js: OrganizerEssen.view() und OrganizerEssen.tile(). */
+   Aufruf aus app.js: OrganizerEssen.view() und OrganizerEssen.tile().
+   Aufruf aus ai.js (Sprachknopf): aiFoods, aiLine, aiCheck und aiSave. */
 (function () {
   const MEALS = [['fruehstueck', 'Frühstück'], ['mittag', 'Mittagessen'], ['abend', 'Abendessen'], ['snack', 'Snacks']];
   const OFF = 'https://world.openfoodfacts.org/api/v2/product/';
@@ -150,14 +151,15 @@
     if (kcal == null || !name) return null;
     const brand = (Array.isArray(p.brands) ? p.brands[0] : String(p.brands || '').split(',')[0] || '').replace(/^\w\w:/, '').replace(/-/g, ' ').trim()
       .replace(/(^|\s)\S/g, c => c.toUpperCase());
+    const full = brand && !norm(name).includes(norm(brand)) ? name + ' (' + brand + ')' : name;
     return {
-      name: brand && !norm(name).includes(norm(brand)) ? name + ' (' + brand + ')' : name,
+      name: full, n: norm(full),
       unit: p.product_quantity_unit === 'ml' ? 'ml' : 'g', amount: num(p.serving_quantity) || null,
       kcal, protein: num(n.proteins_100g), carbs: num(n.carbohydrates_100g), fat: num(n.fat_100g)
     };
   }
   async function offJson(url) {
-    const r = await fetch(url);
+    const r = await fetch(url, window.AbortSignal && AbortSignal.timeout ? { signal: AbortSignal.timeout(8000) } : {});
     if (r.status === 404) return null;
     if (r.status === 429 || r.status === 503) throw new Error('Zu viele Anfragen. Bitte in einer Minute noch einmal versuchen.');
     if (!r.ok) throw new Error('Open Food Facts antwortet gerade nicht.');
@@ -408,6 +410,72 @@
     })();
   }
 
+  /* ---------- Eingabe per KI (ai.js) ----------
+     Die KI liefert Suchbegriffe, Menge und geschätzte Nährwerte. Hier wird das Lebensmittel gesucht, das am besten
+     zur Schätzung passt. So gewinnt z. B. „gekocht“ gegen „roh“. Passt nichts, gilt die Schätzung selbst. */
+  function distance(f, g) {
+    return Math.abs(f.kcal - g.kcal) / Math.max(g.kcal, 40) + (Math.abs(f.protein - g.protein) + Math.abs(f.carbs - g.carbs) + Math.abs(f.fat - g.fat)) / 100;
+  }
+  async function aiFoods(list) {
+    if (!F.loaded) await load();
+    let all = [];
+    try { all = await foods(); } catch (e) { console.warn('Lebensmittelliste', e); }
+    const old = recent();
+    let online = 6; // Open Food Facts erlaubt 10 Suchen pro Minute
+    return Promise.all(list.map(async x => {
+      const guess = { name: String(x.name || 'Lebensmittel').slice(0, 200), unit: x.unit === 'ml' ? 'ml' : 'g', kcal: Math.max(0, num(x.kcal)), protein: Math.max(0, num(x.protein)), carbs: Math.max(0, num(x.carbs)), fat: Math.max(0, num(x.fat)), guess: true };
+      const queries = (x.queries || []).map(q => String(q).trim()).filter(q => q.length > 1).slice(0, 3);
+      if (!queries.length) queries.push(guess.name);
+      const found = [];
+      // Jedes Wort im Namen, nach dem niemand gefragt hat, kostet etwas: „Biscoff Creme“ soll nicht bei Schokolade mit Biscoff landen
+      const asked = norm(queries.concat(guess.name).join(' '));
+      const extra = f => f.n.split(/[^a-z0-9]+/).filter(w => w.length > 2 && !asked.includes(w)).length;
+      const take = (hits, bonus) => hits.forEach((f, i) => found.push({ f, score: distance(f, guess) + extra(f) * .05 + i * .01 + bonus }));
+      queries.forEach((q, i) => { take(rank(old, q).slice(0, 5), i * .05 - .1); if (!x.branded) take(rank(all, q).slice(0, 15), i * .05); });
+      if (x.branded) {
+        const ask = [...new Set([queries[0], queries[queries.length - 1]])].filter(() => online-- > 0);
+        await Promise.all(ask.map(async (q, i) => {
+          try { take(await byText(q), i * .05); } catch (e) { console.warn('Open Food Facts', e); }
+        }));
+        if (!found.length) queries.forEach((q, i) => take(rank(all, q).slice(0, 15), i * .05 + .1));
+      }
+      found.sort((a, b) => a.score - b.score);
+      const seen = new Set(), options = [];
+      for (const { f } of found) {
+        const key = f.name + '|' + Math.round(f.kcal);
+        if (!seen.has(key) && options.length < 8) { seen.add(key); options.push(f); }
+      }
+      const fits = found.length && Math.abs(found[0].f.kcal - guess.kcal) <= Math.max(20, guess.kcal * .35);
+      if (fits) options.push(guess); else options.unshift(guess);
+      return {
+        options, food: options[0], amount: r1(num(x.amount)) || 100, known: !!x.amount_known, portion: String(x.portion || '').slice(0, 40),
+        meal: MEALS.some(m => m[0] === x.meal) ? x.meal : mealNow(), day: /^\d{4}-\d{2}-\d{2}$/.test(x.date || '') ? x.date : app().todayS()
+      };
+    }));
+  }
+  const aiValues = x => {
+    const k = x.amount / 100, f = x.food;
+    return { kcal: r1(f.kcal * k), protein: r1(f.protein * k), carbs: r1(f.carbs * k), fat: r1(f.fat * k) };
+  };
+  function aiLine(x) {
+    const pick = el('select', { class: 'es-ai-food', 'aria-label': 'Lebensmittel', onchange: () => { x.food = x.options[pick.value]; paint(); } },
+      x.options.map((f, i) => el('option', { value: i }, f.name + (f.guess ? ' (geschätzt)' : '') + ', ' + fmt(f.kcal) + ' kcal/100 ' + f.unit)));
+    const amount = el('input', { type: 'number', inputmode: 'decimal', min: 0, step: 'any', value: x.amount, 'aria-label': 'Menge', oninput: () => { x.amount = num(amount.value); x.known = true; paint(); } });
+    const meal = el('select', { 'aria-label': 'Mahlzeit', onchange: () => { x.meal = meal.value; } }, MEALS.map(([v, l]) => el('option', { value: v }, l)));
+    meal.value = x.meal;
+    const unit = el('span', {}), sum = el('b', {}), note = el('small', {});
+    function paint() {
+      unit.textContent = x.food.unit;
+      sum.textContent = fmt(aiValues(x).kcal) + ' kcal';
+      note.textContent = [x.day !== app().todayS() ? dayName(x.day) : '', x.portion, x.known ? '' : 'Menge geschätzt', x.food.guess ? 'Nährwerte geschätzt, nicht in der Datenbank gefunden' : ''].filter(Boolean).join(' · ');
+    }
+    paint();
+    return el('div', { class: 'ai-txt es-ai' }, el('div', { class: 'es-ai-row' }, el('span', { class: 'es-ai-tag' }, '🍎 Essen'), sum), pick,
+      el('div', { class: 'es-ai-row' }, amount, unit, meal), note);
+  }
+  const aiCheck = x => x.amount > 0 && x.amount <= 10000 ? '' : 'Bitte bei „' + x.food.name + '“ eine Menge zwischen 0 und 10.000 eingeben.';
+  const aiSave = x => saveEntry(Object.assign({ day: x.day, meal: x.meal, name: x.food.name.slice(0, 200), amount: x.amount, unit: x.food.unit }, aiValues(x)));
+
   /* ---------- Anzeige ---------- */
   function sums(list) {
     return list.reduce((a, r) => ({ kcal: a.kcal + Number(r.kcal), protein: a.protein + Number(r.protein), carbs: a.carbs + Number(r.carbs), fat: a.fat + Number(r.fat) }), { kcal: 0, protein: 0, carbs: 0, fat: 0 });
@@ -465,5 +533,5 @@
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && app() && app().S.user && F.loaded) load(); });
 
-  window.OrganizerEssen = { view, tile };
+  window.OrganizerEssen = { view, tile, aiFoods, aiLine, aiCheck, aiSave };
 })();

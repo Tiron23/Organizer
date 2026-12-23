@@ -1,5 +1,6 @@
 // Supabase Edge Function "ai-parse"
-// Wandelt einen gesprochenen oder getippten Satz in Aufgaben, Termine und Lerneinheiten um.
+// Wandelt einen gesprochenen oder getippten Satz in Aufgaben, Termine und Lerneinheiten um,
+// auf Wunsch der App (food: true) auch in gegessene Lebensmittel für den Kalorientracker.
 // Der Claude-API-Schlüssel liegt als Secret ANTHROPIC_API_KEY bei Supabase, nie in der App.
 // Die Funktion liest und schreibt keine Datenbank: Sie gibt nur Vorschläge zurück,
 // die App speichert sie dann mit Tims eigener Anmeldung.
@@ -48,6 +49,52 @@ const SCHEMA = {
   },
 };
 
+// Gegessenes steht in einer eigenen Liste. Die Nährwerte sind nur eine Schätzung: Die App sucht damit
+// das passende Lebensmittel in ihren Datenbanken und nimmt die Schätzung nur, wenn dort nichts passt.
+const FOOD_SCHEMA = {
+  ...SCHEMA,
+  required: ["items", "foods"],
+  properties: {
+    ...SCHEMA.properties,
+    foods: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["name", "queries", "branded", "amount", "unit", "amount_known", "portion", "meal", "date", "kcal", "protein", "carbs", "fat"],
+        properties: {
+          name: { type: "string" },
+          queries: { type: "array", items: { type: "string" } },
+          branded: { type: "boolean" },
+          amount: { type: "number" },
+          unit: { type: "string", enum: ["g", "ml"] },
+          amount_known: { type: "boolean" },
+          portion: { type: "string" },
+          meal: { type: "string", enum: ["fruehstueck", "mittag", "abend", "snack"] },
+          date: nullable("string"),
+          kcal: { type: "number" },
+          protein: { type: "number" },
+          carbs: { type: "number" },
+          fat: { type: "number" },
+        },
+      },
+    },
+  },
+};
+const FOOD_SYSTEM = `
+
+Zusätzlich führt Tim einen Kalorientracker. Was Tim gegessen oder getrunken hat, kommt in die Liste "foods" und nicht in "items".
+- Eine Aufzählung von Lebensmitteln, mit oder ohne Menge und auch ohne Verb ("2 Eier, 1 Brötchen, 20 Gramm Biscoff-Creme"), ist Gegessenes. Einkaufen, Kochen oder Besorgen ist eine Aufgabe, eine Verabredung zum Essen ein Termin.
+- Jedes Lebensmittel ist ein eigener Eintrag. Ein fertiges Gericht (z. B. "Lasagne") bleibt ein Eintrag. name = kurzer deutscher Name.
+- queries: 1 bis 3 Suchbegriffe, vom genauesten zum allgemeinsten. Ohne Marke wie im Bundeslebensmittelschlüssel: Grundform in der Einzahl, dann die Zubereitung, z. B. "Hühnerei gekocht", "Teigwaren gekocht", "Weizenbrötchen", "Apfel roh". Bei Marken Hersteller und Produkt, als letzten Begriff nur das kennzeichnende Wort, z. B. "Lotus Biscoff Creme", "Biscoff Creme", "Biscoff".
+- branded: true bei Markenprodukten und typischen Fertigprodukten einer Marke, sonst false.
+- amount: gesamte gegessene Menge in Gramm (bei Getränken Milliliter, unit "ml"), essbarer Anteil. Nennt Tim Stück, Scheiben, Löffel, Gläser oder gar keine Menge, rechne mit üblichen deutschen Portionsgrößen um, z. B. ein Ei 55 g, ein Brötchen 60 g. amount_known ist nur true, wenn Tim Gramm, Kilogramm, Milliliter oder Liter genannt hat.
+- portion: Tims Mengenangabe kurz, z. B. "2 Stück", sonst leerer Text.
+- meal: genannte Mahlzeit, sonst nach der aktuellen Uhrzeit: vor 11 Uhr fruehstueck, 11 bis 15 Uhr mittag, 17 bis 22 Uhr abend, sonst snack.
+- date: Tag, an dem es gegessen wurde, null bei heute.
+- kcal, protein, carbs, fat: deine beste Schätzung je 100 g oder 100 ml, so wie gegessen.
+Kommt nichts Gegessenes vor, ist "foods" leer.`;
+
 const SYSTEM = `Du bist der Eingabe-Assistent in Tims persönlichem Organizer (Student, Deutschland, Zeitzone Europe/Berlin).
 Tim sagt oder tippt einen Satz. Er stammt oft von der Android-Spracherkennung und kann Hörfehler enthalten:
 falsch geschriebene oder ähnlich klingende Wörter, englische Schreibweisen, fehlende Satzzeichen, Zahlen als Wörter
@@ -83,7 +130,7 @@ Deno.serve(async (req) => {
   const apiKey = Deno.env.get("ANTHROPIC_API_KEY");
   if (!apiKey) return json({ error: "Der KI-Schlüssel fehlt noch. Bitte ANTHROPIC_API_KEY in Supabase als Secret anlegen." }, 503);
 
-  let body: { text?: string; today?: string; weekday?: string; now?: string; modules?: { id: string; name: string }[] };
+  let body: { text?: string; today?: string; weekday?: string; now?: string; food?: boolean; modules?: { id: string; name: string }[] };
   try { body = await req.json(); } catch { return json({ error: "Ungültige Anfrage." }, 400); }
   const text = (body.text || "").trim();
   if (!text) return json({ error: "Kein Text." }, 400);
@@ -97,13 +144,14 @@ ${modules.length ? modules.map((m) => `${m.id}: ${m.name}`).join("\n") : "(keine
 Tims Eingabe:
 <eingabe>${text}</eingabe>`;
 
+  const food = body.food === true;
   const client = new Anthropic({ apiKey });
   try {
     const msg = await client.messages.create({
       model: "claude-haiku-5-5",
       max_tokens: 4000,
-      output_config: { effort: "medium", format: { type: "json_schema", schema: SCHEMA } },
-      system: SYSTEM,
+      output_config: { effort: "medium", format: { type: "json_schema", schema: food ? FOOD_SCHEMA : SCHEMA } },
+      system: food ? SYSTEM + FOOD_SYSTEM : SYSTEM,
       messages: [{ role: "user", content: context }],
     } as Anthropic.MessageCreateParamsNonStreaming);
     if (msg.stop_reason === "refusal") return json({ error: "Die KI hat die Eingabe abgelehnt." }, 422);
@@ -112,7 +160,7 @@ Tims Eingabe:
     const parsed = out && out.type === "text" ? JSON.parse(out.text) : { items: [] };
     const ids = new Set(modules.map((m) => m.id));
     const items = (parsed.items || []).map((it: Record<string, unknown>) => ({ ...it, module_id: it.module_id && ids.has(String(it.module_id)) ? it.module_id : null }));
-    return json({ items, usage: msg.usage });
+    return json({ items, foods: food ? (parsed.foods || []).slice(0, 25) : [], usage: msg.usage });
   } catch (err) {
     console.error(err);
     if (err instanceof Anthropic.AuthenticationError) return json({ error: "Der KI-Schlüssel ist ungültig." }, 502);
