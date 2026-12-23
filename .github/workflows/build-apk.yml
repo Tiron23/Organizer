@@ -54,6 +54,9 @@ jobs:
           # Standort für die Kachel „Unterwegs“ (Vorschlag der passenden Strecke, „Von hier“)
           sed -i 's#<uses-permission android:name="android.permission.INTERNET" />#&\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />#' android/app/src/main/AndroidManifest.xml
           grep -q ACCESS_FINE_LOCATION android/app/src/main/AndroidManifest.xml
+          # Kamera für den Barcode-Scan im Kalorientracker (essen.js)
+          sed -i 's#<uses-permission android:name="android.permission.INTERNET" />#&\n    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />#' android/app/src/main/AndroidManifest.xml
+          grep -q permission.CAMERA android/app/src/main/AndroidManifest.xml
           # Startbildschirm-Widget (heutige Aufgaben, nächster Termin), Quellen in android-widget/
           cp -r android-widget/res/. android/app/src/main/res/
           cp android-widget/java/app/organizer/mobile/*.java android/app/src/main/java/app/organizer/mobile/
