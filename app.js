@@ -60,6 +60,8 @@
     lernplan: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9.5 2.5h5"/>',
     mehr: '<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',
     pin: '<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
+    training: '<path d="M7 6.5v11M17 6.5v11M4 9v6M20 9v6M7 12h10"/>',
+    check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
     essen: '<path d="M7 3v7.5M4.5 3v4.5a2.5 2.5 0 0 0 5 0V3M7 10.5V21"/><path d="M17 21v-7h-3V8c0-3 1.5-5 3-5z"/>',
     scan: '<path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><path d="M8 8.5v7M11 8.5v7M13.5 8.5v7M16 8.5v7"/>',
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
@@ -1163,6 +1165,8 @@
     { id: 'module', label: 'Module', icon: 'module', fn: viewModule, main: true },
     // Kalorientracker aus essen.js: am PC in der Leiste, am Handy über die Kachel auf Heute und unter „Mehr“
     ...(window.OrganizerEssen ? [{ id: 'essen', label: 'Essen', icon: 'essen', fn: window.OrganizerEssen.view, desk: true }] : []),
+    // Trainingsbereich aus training.js, am Handy unter „Mehr“
+    ...(window.OrganizerTraining ? [{ id: 'training', label: 'Training', icon: 'training', fn: window.OrganizerTraining.view, desk: true }] : []),
     { id: 'klausuren', label: 'Klausuren', icon: 'klausuren', fn: viewKlausuren },
     { id: 'notizen', label: 'Notizen', icon: 'notizen', fn: viewNotizen, hidden: true },
     { id: 'lernplan', label: 'Lernplan', icon: 'lernplan', fn: viewLernplan },
