@@ -748,5 +748,12 @@
     return W.node;
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && W.node && document.contains(W.node)) load(); });
-  window.OrganizerTraining = { view, parseStrong };
+  // Eine Ebene zurück (Zurück-Taste, siehe organizerBack in app.js). Ein laufendes Training bleibt dabei gespeichert.
+  function stepBack() {
+    if (D || !W.node || !W.node.isConnected) return false;
+    const k = ['tplEdit', 'open', 'ex'].find(x => W[x]);
+    if (k) go({ [k]: null });
+    return !!k;
+  }
+  window.OrganizerTraining = { view, parseStrong, back: stepBack };
 })();

@@ -59,6 +59,7 @@
     notizen: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
     lernplan: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9.5 2.5h5"/>',
     mehr: '<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',
+    uni: '<path d="m12 4.5 10 4.5-10 4.5L2 9z"/><path d="M6 11v4.5c0 1.5 2.7 3 6 3s6-1.5 6-3V11M22 9v5.5"/>',
     pin: '<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
     training: '<path d="M7 6.5v11M17 6.5v11M4 9v6M20 9v6M7 12h10"/>',
     check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
@@ -564,10 +565,14 @@
     const examsTile = tile('soon-tile exams-tile', 'Klausuren & Abgaben', 'klausuren',
       imp.length ? imp.slice(0, 5).map(examRow) : hint('Keine Klausuren oder Abgaben geplant.'),
       el('a', { class: 'tile-link', href: '#klausuren' }, 'Alle'));
+    // Zwei Zahlen: heute zu erledigen (mit Überfälligem) und insgesamt offen (auch spätere und ohne Frist)
+    const openAll = S.data.tasks.filter(x => !x.done).length;
     const openTile = el('a', { class: 'tile stat-tile open-tile', href: '#aufgaben' },
-      el('div', { class: 'tile-head' }, el('span', {}, 'Offen')),
-      el('div', { class: 'big' }, tasks.length, el('small', {}, tasks.length === 1 ? 'Aufgabe' : 'Aufgaben')),
-      el('div', { class: 'sub' + (overdue ? ' red' : '') }, overdue ? overdue + ' überfällig' : tasks.length ? 'für heute' : 'alles erledigt'));
+      el('div', { class: 'tile-head' }, el('span', {}, 'Offene Aufgaben')),
+      el('div', { class: 'two' },
+        el('div', {}, el('div', { class: 'big' }, tasks.length), el('span', {}, 'heute')),
+        el('div', {}, el('div', { class: 'big' }, openAll), el('span', {}, 'insgesamt'))),
+      overdue ? el('div', { class: 'sub red' }, overdue + ' überfällig') : null);
     // Studio-Design: großer Kopfbereich mit Zusammenfassung des Tages und zwei Zahlen-Kacheln
     const restEv = evToday.filter(e => !isPast(e));
     const next = restEv.find(e => !e.all_day);
@@ -1150,8 +1155,6 @@
   /* ---------- Ansicht: Mehr ---------- */
   function viewMehr() {
     return el('div', {},
-      el('div', { class: 'more-grid' }, VIEWS.filter(v => !v.main && !v.hidden && v.id !== 'mehr' && v.id !== 'lernplan').map(v =>
-        el('a', { class: 'card more-item', href: '#' + v.id }, el('span', { class: 'ic' }, icon(v.icon, 22)), el('span', {}, v.label)))),
       card('Darstellung', themeSwitch()),
       card('Konto', [el('p', { class: 'hint', style: 'padding-top:0' }, 'Angemeldet als ' + (S.user.email || '')),
         el('button', { class: 'btn danger', onclick: logout }, 'Abmelden')]));
@@ -1163,15 +1166,30 @@
     { id: 'kalender', label: 'Kalender', icon: 'kalender', fn: viewKalender, main: true },
     { id: 'aufgaben', label: 'To-Do', icon: 'aufgaben', fn: viewAufgaben, main: true },
     { id: 'module', label: 'Module', icon: 'module', fn: viewModule, main: true },
-    // Kalorientracker aus essen.js: am PC in der Leiste, am Handy über die Kachel auf Heute und unter „Mehr“
+    // Kalorientracker aus essen.js: am PC in der Leiste, am Handy im Reiter „Fitness“ und als Kachel auf Heute
     ...(window.OrganizerEssen ? [{ id: 'essen', label: 'Essen', icon: 'essen', fn: window.OrganizerEssen.view, desk: true }] : []),
-    // Trainingsbereich aus training.js, am Handy unter „Mehr“
+    // Trainingsbereich aus training.js, am Handy im Reiter „Fitness“
     ...(window.OrganizerTraining ? [{ id: 'training', label: 'Training', icon: 'training', fn: window.OrganizerTraining.view, desk: true }] : []),
     { id: 'klausuren', label: 'Klausuren', icon: 'klausuren', fn: viewKlausuren },
     { id: 'notizen', label: 'Notizen', icon: 'notizen', fn: viewNotizen, hidden: true },
     { id: 'lernplan', label: 'Lernplan', icon: 'lernplan', fn: viewLernplan },
     { id: 'mehr', label: 'Mehr', icon: 'mehr', fn: viewMehr }
   ];
+  // Handy-Leiste: Heute, Kalender, Uni, Fitness. Uni und Fitness bündeln mehrere Ansichten, umgeschaltet wird oben auf der Seite.
+  // To-Do ist am Handy über Heute erreichbar. Am PC stehen alle Ansichten einzeln in der Seitenleiste.
+  const GROUPS = [
+    { id: 'uni', label: 'Uni', icon: 'uni', views: ['lernplan', 'module', 'klausuren'], also: ['notizen'] },
+    { id: 'fitness', label: 'Fitness', icon: 'training', views: ['training', 'essen'], also: [] }
+  ].map(g => ({ ...g, views: g.views.filter(id => VIEWS.some(v => v.id === id)) })).filter(g => g.views.length);
+  const groupOf = id => GROUPS.find(g => g.views.includes(id) || g.also.includes(id));
+  function groupItem(g) {
+    return el('a', { class: 'nav-item only-mobile', href: '#' + g.views[0], 'data-g': g.id },
+      el('span', { class: 'ic' }, icon(g.icon, 21)), el('span', { class: 'lb' }, g.label));
+  }
+  function groupTabs(g, id) {
+    return el('nav', { class: 'grp-tabs only-mobile', 'aria-label': g.label }, g.views.map(x =>
+      el('a', { class: x === id ? 'on' : '', href: '#' + x, 'aria-current': x === id ? 'page' : null }, VIEWS.find(v => v.id === x).label)));
+  }
   function readHash() {
     const [h, sub, tab] = location.hash.slice(1).split('/');
     if (h === 'dateien') { S.view = 'module'; S.modSel = null; return; }
@@ -1179,8 +1197,8 @@
     if (S.view === 'module') { S.modSel = sub || null; S.modTab = tab || 'uebersicht'; }
   }
   function navItem(v) {
-    // Mobile Leiste: Kalender, To-Do, Heute, Module, Lernplan. „Mehr“ steckt oben als kleines Symbol.
-    return el('a', { class: 'nav-item' + (v.main || v.id === 'lernplan' ? '' : ' only-desk'), href: '#' + v.id, 'data-v': v.id },
+    // Am Handy stehen nur Heute und Kalender einzeln in der Leiste, dazu die GROUPS. „Mehr“ steckt oben als kleines Symbol.
+    return el('a', { class: 'nav-item' + (['heute', 'kalender'].includes(v.id) ? '' : ' only-desk'), href: '#' + v.id, 'data-v': v.id },
       el('span', { class: 'ic' }, icon(v.icon, 21)), el('span', { class: 'lb' }, v.label));
   }
   function openAddMenu() {
@@ -1204,6 +1222,7 @@
         VIEWS.filter(v => v.main || v.desk).map(navItem),
         el('div', { class: 'nav-sep only-desk' }, 'Uni'),
         VIEWS.filter(v => !v.main && !v.desk && !v.hidden && v.id !== 'mehr').map(navItem),
+        GROUPS.map(groupItem),
         el('div', { class: 'side-foot only-desk' },
           el('button', { class: 'side-btn', onclick: logout, title: 'Abmelden', 'aria-label': 'Abmelden' }, icon('logout', 20)))),
       el('main', {},
@@ -1222,14 +1241,35 @@
     if (!S.user || !$('#view')) return;
     if (window.organizerWidgetSync) window.organizerWidgetSync(S.data); // Android-Widget, siehe widget-sync.js
     const v = VIEWS.find(x => x.id === S.view) || VIEWS[0];
-    document.querySelectorAll('.nav-item').forEach(a => a.classList.toggle('active', a.dataset.v === v.id || (v.id === 'notizen' && a.dataset.v === 'module')));
+    const g = groupOf(v.id);
+    document.querySelectorAll('.nav-item[data-v]').forEach(a => a.classList.toggle('active', a.dataset.v === v.id || (v.id === 'notizen' && a.dataset.v === 'module')));
+    document.querySelectorAll('.nav-item[data-g]').forEach(a => {
+      const on = !!g && a.dataset.g === g.id;
+      a.classList.toggle('active', on);
+      if (on && g.views.includes(v.id)) a.setAttribute('href', '#' + v.id); // merkt sich die zuletzt offene Ansicht
+    });
     const mb = $('.more-btn'); if (mb) mb.classList.toggle('on', v.id === 'mehr');
     const md = v.id === 'module' && S.modSel && mod(S.modSel);
     $('#title').textContent = md ? 'Modul' : v.label;
     $('#subtitle').textContent = '';
     document.title = v.label + ' · Organizer';
-    $('#view').replaceChildren(v.fn());
+    // In einem geöffneten Modul keine zweite Reiter-Zeile, dort führt „Alle Module“ zurück
+    $('#view').replaceChildren(...(g && !md ? [groupTabs(g, v.id)] : []), v.fn());
   }
+  // Zurück-Taste in der Android-App (Aufruf aus MainActivity.java): Oberstes Fenster schließen oder in „Training“ eine Ebene zurück.
+  // Bei false geht die App selbst zur vorigen Seite, ohne vorige Seite in den Hintergrund.
+  window.organizerBack = () => {
+    const top = [...document.querySelectorAll('.modal-bg, .kk-learn')].pop();
+    if (top) {
+      ['mousedown', 'click'].forEach(t => { if (top.isConnected) top.dispatchEvent(new MouseEvent(t)); });
+      const stop = /^(Abbrechen|Schließen|Verwerfen|Beenden)$/;
+      const btn = top.isConnected && [...top.querySelectorAll('button')].find(b => stop.test(b.getAttribute('aria-label') || b.textContent.trim()));
+      if (btn) btn.click();
+      top.remove();
+      return true;
+    }
+    return S.view === 'training' && !!window.OrganizerTraining && window.OrganizerTraining.back();
+  };
   window.addEventListener('hashchange', () => { readHash(); render(); window.scrollTo(0, 0); });
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && S.user) loadAll().then(scheduleRender);

@@ -5,7 +5,7 @@ Persönlicher Organizer von Tim (Student, Werkstudent). Aufgaben, Kalender, Noti
 ## Aufbau
 
 - Reine Web-App ohne Build-Schritt: `index.html`, `app.js`, `style.css`, `config.js`, `manifest.json`, Icons. Kein Framework, kein Bundler.
-- `app.js` baut die Oberfläche mit einer kleinen Hilfsfunktion `el()` (kein innerHTML mit Nutzerdaten). Ansichten: Heute, Kalender, To-Do (#aufgaben), Klausuren, Module (mit Unterseite #module/<id>/<reiter>), Notizen, Lernplan, Mehr. Navigation über `#hash`.
+- `app.js` baut die Oberfläche mit einer kleinen Hilfsfunktion `el()` (kein innerHTML mit Nutzerdaten). Ansichten: Heute, Kalender, To-Do (#aufgaben), Klausuren, Module (mit Unterseite #module/<id>/<reiter>), Notizen, Lernplan, Mehr. Navigation über `#hash`. Am Handy zeigt die untere Leiste nur Heute, Kalender, Uni (Lernplan, Module, Klausuren) und Fitness (Training, Essen), zusammengefasst über `GROUPS` in `app.js`; To-Do ist dort über Heute erreichbar. Am PC stehen alle Ansichten einzeln in der Seitenleiste. Zurück-Taste in der Android-App: `MainActivity.java` fragt zuerst `organizerBack()` in `app.js` (schließt offene Fenster), geht sonst zur vorigen Seite und ohne vorige Seite in den Hintergrund. Fenster deshalb immer mit Klasse `modal-bg` bauen.
 - Feiertage im Kalender (Tag, Woche, Monat): `feiertage.js` berechnet die gesetzlichen Feiertage in Hessen selbst, ohne Datenbank. Sie sind keine Termine und lassen sich nicht bearbeiten.
 - Supabase-Client kommt per CDN (`@supabase/supabase-js@2`). Zugangsdaten stehen in `config.js` (Project URL und Publishable Key, beides darf öffentlich sein). Den Secret Key niemals ins Repository.
 - Live-Sync zwischen Geräten über Supabase Realtime (`postgres_changes`), zusätzlich Neuladen beim Zurückkehren in die App.
