@@ -1,0 +1,38 @@
+/* Kalorientracker (essen.js) */
+.es-tile { --tc: #22a06b; }
+.es-tile .progress > div, .es .progress > div { background: #22a06b; }
+.es-day { display: flex; align-items: center; gap: 8px; }
+.es-day h2 { margin: 0; font-size: 17px; }
+.es-day .spacer { flex: 1; }
+.es-sum { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin: 8px 0; }
+.es-sum b { font-size: 32px; font-weight: 800; line-height: 1.1; color: #22a06b; }
+.es-sum span { color: var(--mut); font-size: 14px; }
+.es-macros { margin: 14px 0 0; }
+.es-macros b { color: var(--fg); font-size: 18px; }
+.es-mealsum { margin-left: auto; margin-right: 10px; color: var(--mut); font-size: 14px; }
+.es .row .time { width: auto; white-space: nowrap; }
+.es .row .title { overflow-wrap: anywhere; }
+.es-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.es-top h2 { margin: 0; }
+.es-search { display: flex; gap: 8px; margin-bottom: 10px; }
+.es-search input { flex: 1; min-width: 0; }
+.es-search .btn { flex: none; display: inline-flex; align-items: center; gap: 6px; }
+.es-list { max-height: 46vh; overflow-y: auto; margin-bottom: 12px; }
+.es-food { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 2px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--fg); font: inherit; text-align: left; cursor: pointer; }
+.es-food:hover { background: var(--acc-soft); }
+.es-food .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.es-food .grow b { display: block; font-weight: 600; }
+.es-food span span, .es-food .grow > span { font-size: 12px; color: var(--mut); }
+.es-kcal { flex: none; text-align: right; font-weight: 700; }
+.es-kcal span { display: block; font-weight: 400; }
+.es-wide { width: 100%; margin-bottom: 8px; }
+.es-err { color: var(--danger); }
+.es-src { margin: 6px 0 0; font-size: 12px; color: var(--mut); }
+.es-src a { color: inherit; }
+.es-name { margin: 0 0 12px; font-weight: 600; overflow-wrap: anywhere; }
+.es-calc { padding: 12px 14px; border-radius: 14px; background: var(--acc-soft); }
+.es-calc b { display: block; font-size: 22px; }
+.es-calc span { font-size: 13px; color: var(--mut); }
+.es-cam { position: relative; border-radius: 16px; overflow: hidden; background: #000; aspect-ratio: 4 / 3; }
+.es-cam video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.es-cam i { position: absolute; inset: 28% 12%; border: 3px solid #fff; border-radius: 14px; box-shadow: 0 0 0 999px rgba(0, 0, 0, .3); }
