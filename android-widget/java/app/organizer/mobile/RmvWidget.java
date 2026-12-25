@@ -35,6 +35,7 @@ import java.util.concurrent.Executors;
 
 // Startbildschirm-Widget „Nächste Verbindung“: von hier zu einem festen Ziel, mit Echtzeit.
 // Abfahrtstafel mit den nächsten drei Verbindungen, Ausfälle durchgestrichen (Tims Wahl, 25.12.2026).
+// Ein Tipp auf eine Verbindung öffnet sie in der App RMVgo, ein Tipp auf die Titelzeile den Organizer.
 // Ein Tipp auf ein Ziel öffnet RmvLocateActivity (holt den Standort) und danach ACTION_FETCH (holt die Verbindungen).
 // Abgefragt wird die Supabase-Funktion rmv-widget mit einem eigenen Zugang, der nur Verbindungen abrufen darf.
 // Den Zugang legt die App über WidgetBridgePlugin.setTravel ab. Der RMV-Schlüssel ist nie auf dem Handy.
@@ -166,7 +167,7 @@ public class RmvWidget extends AppWidgetProvider {
     }
 
     /* ---------- Auswertung ---------- */
-    static class Ride { String line; long dep, depRt; boolean cancelled; }
+    static class Ride { String line, fromId, toId; long dep, depRt; boolean cancelled; }
     static class Trip { long leave, dep, arr; int walkMin; boolean cancelled, reachable; List<Ride> rides = new ArrayList<>(); }
 
     // Zeiten ohne Zeitzone sind deutsche Ortszeit.
@@ -204,6 +205,8 @@ public class RmvWidget extends AppWidgetProvider {
                 Ride r = new Ride();
                 r.line = l.optString("line", "").replace(" ", "");
                 if (r.line.isEmpty()) r.line = l.optString("cat", "?");
+                r.fromId = l.isNull("fromId") ? "" : l.optString("fromId", "");
+                r.toId = l.isNull("toId") ? "" : l.optString("toId", "");
                 r.dep = dep; r.depRt = depRt; r.cancelled = l.optBoolean("cancelled");
                 if (x.rides.isEmpty()) x.dep = depRt > 0 ? depRt : dep;
                 x.cancelled |= r.cancelled;
@@ -308,8 +311,27 @@ public class RmvWidget extends AppWidgetProvider {
 
     private static long planned(Trip t) { return t.rides.isEmpty() ? t.dep : t.rides.get(0).dep; }
 
+    // Link, den RMVgo als Verbindungssuche öffnet, gebaut wie der Teilen-Link der RMV-Auskunft.
+    // Nur mit den langen Haltestellen-IDs füllt die App Start und Ziel aus. Ohne RMVgo öffnet sich der Browser.
+    static Uri rmvgo(Trip t) {
+        if (t.rides.isEmpty()) return null;
+        Ride a = t.rides.get(0), z = t.rides.get(t.rides.size() - 1);
+        if (a.fromId.isEmpty() || z.toId.isEmpty()) return null;
+        SimpleDateFormat day = new SimpleDateFormat("dd.MM.yyyy", Locale.ROOT), clock = new SimpleDateFormat("HH:mm:ss", Locale.ROOT);
+        day.setTimeZone(BERLIN);
+        clock.setTimeZone(BERLIN);
+        return Uri.parse("https://www.rmv.de/go/").buildUpon()
+                .appendQueryParameter("language", "de_DE").appendQueryParameter("ulVersion", "1.2").appendQueryParameter("context", "TP")
+                .appendQueryParameter("SID", a.fromId).appendQueryParameter("ZID", z.toId)
+                .appendQueryParameter("date", day.format(new Date(a.dep))).appendQueryParameter("time", clock.format(new Date(a.dep)))
+                .appendQueryParameter("timeSel", "depart").appendQueryParameter("start", "yes").build();
+    }
+
     private static void row(Context ctx, RemoteViews r, Trip t, int index, int maxLines) {
         if (index > 0) r.setInt(R.id.rmv_row, "setBackgroundResource", R.drawable.rmv_row_line);
+        Uri link = rmvgo(t);
+        if (link != null) r.setOnClickPendingIntent(R.id.rmv_row, PendingIntent.getActivity(ctx, 0,
+                new Intent(Intent.ACTION_VIEW, link).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
         SpannableString dep = new SpannableString(hm(planned(t)));
         if (t.cancelled) dep.setSpan(new StrikethroughSpan(), 0, dep.length(), 0);
         r.setTextViewText(R.id.rmv_dep, dep);
