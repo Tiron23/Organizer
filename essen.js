@@ -533,5 +533,8 @@
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && app() && app().S.user && F.loaded) load(); });
 
-  window.OrganizerEssen = { view, tile, aiFoods, aiLine, aiCheck, aiSave };
+  // Für den Tages-Score in gesundheit.js: null, solange die Einträge noch nicht geladen sind
+  const today = () => F.loaded ? { kcal: sums(F.rows.filter(r => r.day === app().todayS())).kcal, goal: F.goal } : null;
+
+  window.OrganizerEssen = { view, tile, today, aiFoods, aiLine, aiCheck, aiSave };
 })();
