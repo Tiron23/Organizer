@@ -878,3 +878,125 @@ input:not([type=checkbox]):not([type=color]):focus, select:focus, textarea:focus
 /* Heute: Aufgaben-Kachel mit zwei Zahlen (heute, insgesamt) */
 .open-tile .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .open-tile .two span { font-size: 12px; color: var(--mut); }
+
+/* ===================== Design „Graphit + Neon-Orange“ (25.12.2026, Tims Wahl, nach Design H aus Runde 7) =====================
+   Milchige Glaskarten auf warmem Grau, graphitfarbene Hauptkarte mit Fortschrittsring, Akzent Neon-Orange #ff6a00.
+   Überschreibt den Studio-Block oben, Klassen bleiben gleich. */
+:root {
+  --bg: #f1f0ec; --bg2: #d3d1c9; --card: rgba(255,255,255,.62); --cardb: rgba(255,255,255,.75); --s2: rgba(21,21,21,.06);
+  --fg: #151515; --mut: #6b6b66; --faint: #8f8f89; --line: rgba(21,21,21,.08);
+  --acc: #ff6a00; --acc-fg: #fff; --acc-soft: rgba(255,106,0,.12); --danger: #e5484d;
+  --pill: #151515; --pill-fg: #fff; --sel: #ff6a00; --sel-fg: #fff; --rail: #151515;
+  --graphit: linear-gradient(150deg, #3a3a3e, #111113); --cshadow: 0 8px 30px rgba(0,0,0,.07);
+  --glass: var(--card); --glass-strong: rgba(255,255,255,.85);
+}
+:root[data-theme=dark] {
+  --bg: #111111; --bg2: #2a2a2a; --card: rgba(255,255,255,.06); --cardb: rgba(255,255,255,.09); --s2: rgba(255,255,255,.07);
+  --fg: #f2f2ee; --mut: #a9a9a2; --faint: #7d7d78; --line: rgba(255,255,255,.08);
+  --acc: #ff6a00; --acc-fg: #fff; --acc-soft: rgba(255,106,0,.16); --danger: #ff6b6b;
+  --pill: #f2f2ee; --pill-fg: #151515; --sel: #ff6a00; --sel-fg: #fff; --rail: #151515;
+  --graphit: linear-gradient(150deg, #34343a, #18181b); --cshadow: 0 8px 30px rgba(0,0,0,.35);
+  --glass: var(--card); --glass-strong: #1e1e20;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme=light]) {
+    --bg: #111111; --bg2: #2a2a2a; --card: rgba(255,255,255,.06); --cardb: rgba(255,255,255,.09); --s2: rgba(255,255,255,.07);
+    --fg: #f2f2ee; --mut: #a9a9a2; --faint: #7d7d78; --line: rgba(255,255,255,.08);
+    --acc: #ff6a00; --acc-fg: #fff; --acc-soft: rgba(255,106,0,.16); --danger: #ff6b6b;
+    --pill: #f2f2ee; --pill-fg: #151515; --sel: #ff6a00; --sel-fg: #fff; --rail: #151515;
+    --graphit: linear-gradient(150deg, #34343a, #18181b); --cshadow: 0 8px 30px rgba(0,0,0,.35);
+    --glass: var(--card); --glass-strong: #1e1e20;
+  }
+}
+body { background: radial-gradient(120% 90% at 20% 0%, var(--bg), var(--bg) 40%, var(--bg2)) fixed; background-color: var(--bg); }
+
+/* Karten: milchiges Glas mit feinem Rand */
+.card, .tile, .note-editor, .note-item, .more-item, .studio-hero {
+  background: var(--card); border: 1px solid var(--cardb); border-radius: 22px; box-shadow: var(--cshadow);
+  -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
+}
+.modal { background: var(--glass-strong); }
+.stat-tile:hover { background: var(--card); box-shadow: var(--cshadow); }
+.tile-head { text-transform: none; letter-spacing: 0; font-size: 12.5px; font-weight: 600; color: var(--mut); }
+.tile-head .sq { width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; background: var(--s2); color: var(--mut); flex: none; }
+.tile-head .sq .svg-ic { width: 15px; height: 15px; padding: 0; background: none; color: inherit; }
+.serif, em.serif { font-family: "Instrument Serif", Georgia, serif; font-style: italic; font-weight: 400; letter-spacing: 0; font-size: 1.1em; }
+
+/* Hauptkarte: Graphit, weiße Schrift, Ring rechts */
+.studio-hero { background: var(--graphit); color: #fff; border-color: rgba(255,255,255,.08); padding: 22px 24px; }
+.studio-hero .lbl { text-transform: none; letter-spacing: 0; color: rgba(255,255,255,.65); align-items: center; }
+.studio-hero .lbl .badge { background: rgba(255,255,255,.12); color: #fff; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+.studio-hero .lbl .badge::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--acc); margin-right: 7px; }
+.hero-main { display: flex; align-items: center; gap: 18px; margin-top: 12px; }
+.hero-txt { flex: 1; min-width: 0; }
+.studio-hero h2 { margin: 0 0 8px; font-size: 40px; font-weight: 600; letter-spacing: -.04em; line-height: 1.05; color: #fff; }
+.studio-hero p { color: rgba(255,255,255,.75); }
+.hero-ring { width: 108px; height: 108px; flex: none; }
+.hero-ring circle { fill: none; stroke-width: 9; }
+.hero-ring .bg { stroke: rgba(255,255,255,.14); }
+.hero-ring .fg { stroke: var(--acc); stroke-linecap: round; }
+.hero-ring .num { fill: #fff; font: 600 21px "Inter Tight", system-ui, sans-serif; text-anchor: middle; dominant-baseline: central; }
+.hstats { display: flex; gap: 0; margin-top: 16px; }
+.hstat { padding: 0 18px; border-left: 1px solid rgba(255,255,255,.18); display: flex; flex-direction: column; }
+.hstat:first-child { padding-left: 0; border-left: 0; }
+.hstat b { font-size: 22px; font-weight: 600; letter-spacing: -.02em; }
+.hstat span { font-size: 11.5px; color: rgba(255,255,255,.65); }
+.studio-hero .btns { padding-top: 16px; }
+.studio-hero .pill-btn { background: #fff; color: var(--acc); border-color: #fff; font-weight: 600; }
+.studio-hero .pill-btn .svg-ic { width: 15px; height: 15px; }
+.studio-hero .pill-btn.out { background: transparent; color: #fff; border-color: rgba(255,255,255,.35); }
+.studio-hero .pill-btn.out:hover { border-color: #fff; }
+
+/* Zahlen-Kacheln: „Nächste Klausur“ in Neon-Orange */
+.stat-tile .big, .stat-tile.alert .big { font-weight: 600; letter-spacing: -.04em; }
+.stat-tile.hot, .stat-tile.hot:hover { background: linear-gradient(150deg, #ff8a33, #ff6a00 55%, #f25500); border-color: rgba(255,255,255,.25); color: #fff; }
+.stat-tile.hot .tile-head, .stat-tile.hot .sub, .stat-tile.hot .big, .stat-tile.hot .big small { color: #fff; }
+.stat-tile.hot .sub { opacity: .85; }
+.stat-tile.hot .tile-head .sq { background: rgba(255,255,255,.22); color: #fff; }
+.stat-tile.hot .stat-dot { background: #fff; }
+.stat-tile .sub.red { color: var(--acc); font-weight: 600; }
+
+/* Woche und Kalender: heutiger Tag in Orange */
+.wday.on, :root[data-theme=dark] .wday.on { background: var(--acc); color: #fff; }
+.wday.on b, :root[data-theme=dark] .wday.on b { color: #fff; }
+.wday.on .dots i { background: #fff; }
+.cal-cell.today .num, .tg-day.today b { background: var(--acc); color: #fff; }
+.count.soon { color: var(--acc); }
+.row.exam .count.soon { background: var(--acc-soft); }
+
+/* Knöpfe und Umschalter */
+.btn { background: var(--pill); color: var(--pill-fg); }
+.btn.sec, .ghost, .cal-seg, .seg { background: var(--card); border: 1px solid var(--cardb); }
+.cal-seg button.on, .seg button.on { background: var(--pill); color: var(--pill-fg); }
+input:not([type=checkbox]):not([type=color]), select, textarea { background: var(--s2); }
+input[type=checkbox] { accent-color: var(--acc); }
+
+/* Seitenleiste am PC: Glas, aktiver Punkt weiß mit orangem Symbol */
+.side { background: var(--card); border-right: 1px solid var(--cardb); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); }
+.nav-item { color: var(--mut); }
+.nav-item:hover { background: var(--s2); color: var(--fg); }
+:root .nav-item.active, :root:not([data-theme=light]) .nav-item.active { background: var(--glass-strong); color: var(--acc); box-shadow: 0 2px 10px rgba(0,0,0,.06); }
+:root .nav-item.active .ic { background: transparent; color: var(--acc); }
+.side-btn:hover { background: var(--s2); }
+
+/* Handy: schwebende Glas-Leiste, aktiver Reiter orange */
+@media (max-width: 760px) {
+  .side, :root[data-theme=dark] .side { background: var(--glass-strong); border: 1px solid var(--cardb); box-shadow: 0 10px 30px rgba(0,0,0,.15);
+    -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); border-radius: 26px; }
+  .nav-item, .nav-item:hover { color: var(--mut); background: transparent; }
+  :root .nav-item.active, :root:not([data-theme=light]) .nav-item.active,
+  .nav-item[data-v=heute].active, .nav-item[data-v=heute].active .ic { background: transparent; color: var(--acc); box-shadow: none; }
+  .nav-item.active .ic, .nav-item[data-v=heute].active .ic { color: var(--acc); }
+  .nav-item.active .lb { font-weight: 700; }
+  .grp-tabs { background: var(--card); border: 1px solid var(--cardb); }
+  .grp-tabs a.on { background: var(--pill); color: var(--pill-fg); }
+  .studio-hero h2 { font-size: 30px; }
+  .hero-ring { width: 84px; height: 84px; }
+  .hstat b { font-size: 19px; }
+}
+@media (max-width: 760px) and (prefers-color-scheme: dark) { :root:not([data-theme=light]) .side { background: var(--glass-strong); } }
+
+/* Sprach-Knopf: Neon-Orange mit leichtem Leuchten */
+.fab, :root[data-theme=dark] .fab, :root:not([data-theme=light]) .fab { background: var(--acc); color: #fff; box-shadow: 0 8px 24px rgba(255,106,0,.4); }
+.ai-bubble { background: var(--glass-strong); border: 1px solid var(--cardb); }
+.card.hero { box-shadow: inset 3px 0 0 var(--acc), var(--cshadow); }

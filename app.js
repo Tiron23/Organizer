@@ -153,7 +153,7 @@
     try { if (t === 'auto') localStorage.removeItem('theme'); else localStorage.setItem('theme', t); } catch (e) { /* egal */ }
     if (t === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t;
     const meta = $('meta[name=theme-color]');
-    if (meta) meta.setAttribute('content', isDark() ? '#000000' : '#f2f2f0');
+    if (meta) meta.setAttribute('content', isDark() ? '#111111' : '#f1f0ec');
     syncSystemBars();
     const b = $('#themeBtn');
     if (b) { const x = THEMES.find(z => z[0] === t); b.replaceChildren(icon(x[1], 18)); b.title = 'Darstellung: ' + x[2]; }
@@ -568,7 +568,7 @@
     // Zwei Zahlen: heute zu erledigen (mit Überfälligem) und insgesamt offen (auch spätere und ohne Frist)
     const openAll = S.data.tasks.filter(x => !x.done).length;
     const openTile = el('a', { class: 'tile stat-tile open-tile', href: '#aufgaben' },
-      el('div', { class: 'tile-head' }, el('span', {}, 'Offene Aufgaben')),
+      el('div', { class: 'tile-head' }, el('span', { class: 'sq' }, icon('aufgaben', 15)), el('span', {}, 'Offene Aufgaben')),
       el('div', { class: 'two' },
         el('div', {}, el('div', { class: 'big' }, tasks.length), el('span', {}, 'heute')),
         el('div', {}, el('div', { class: 'big' }, openAll), el('span', {}, 'insgesamt'))),
@@ -578,20 +578,35 @@
     const next = restEv.find(e => !e.all_day);
     const nEv = restEv.length, nTk = tasks.length;
     const plural = (n, a, b) => n + ' ' + (n === 1 ? a : b);
-    const heroTitle = nEv || nTk
-      ? 'Noch ' + [nEv ? plural(nEv, 'Termin', 'Termine') : null, nTk ? plural(nTk, 'Aufgabe', 'Aufgaben') : null].filter(Boolean).join(' und ')
-      : 'Heute ist frei';
+    // Design „Graphit + Neon-Orange“: graphitfarbene Hauptkarte mit Fortschrittsring
+    const doneTk = S.data.tasks.filter(x => x.done && x.due_date === t).length;
+    const pastEv = evToday.length - nEv;
+    const total = evToday.length + tasks.length + doneTk, doneN = pastEv + doneTk;
+    const pct = total ? Math.round(doneN / total * 100) : 100;
+    const serif = w => el('em', { class: 'serif' }, w);
+    const heroTitle = !total ? ['Heute ist ', serif('frei')]
+      : !nEv && !nTk ? ['Alles ', serif('erledigt')]
+      : !doneN ? ['Dein Tag ', serif('beginnt')]
+      : pct >= 50 ? ['Dein Tag läuft ', serif('richtig'), ' gut'] : ['Dein Tag ist ', serif('in Gang')];
+    const restTxt = nEv || nTk
+      ? 'Noch ' + [nEv ? plural(nEv, 'Termin', 'Termine') : null, nTk ? plural(nTk, 'Aufgabe', 'Aufgaben') : null].filter(Boolean).join(' und ') + '.'
+      : '';
+    const hstat = (n, l) => el('div', { class: 'hstat' }, el('b', {}, n), el('span', {}, l));
     const hero = el('section', { class: 'studio-hero' },
-      el('div', { class: 'lbl' }, el('span', {}, fmtLong(t)), el('span', {}, 'KW ' + isoWeek(t))),
-      el('h2', {}, heroTitle),
-      el('p', {}, next ? 'Als Nächstes um ' + fmtTime(next.start_at) + ' ' + next.title + (next.location ? ' in ' + next.location : '') + '.' : greet + '!'),
+      el('div', { class: 'lbl' }, el('span', { class: 'badge' }, 'KW ' + isoWeek(t) + ' · ' + doneN + ' von ' + total + ' erledigt'), el('span', { class: 'date' }, fmtLong(t))),
+      el('div', { class: 'hero-main' },
+        el('div', { class: 'hero-txt' },
+          el('h2', {}, heroTitle),
+          el('p', {}, [restTxt, next ? ' Als Nächstes um ' + fmtTime(next.start_at) + ' ' + next.title + (next.location ? ' in ' + next.location : '') + '.' : (restTxt ? '' : greet + '!')].join(''))),
+        ringSvg(pct)),
+      el('div', { class: 'hstats' }, hstat(nEv, nEv === 1 ? 'Termin' : 'Termine'), hstat(nTk, nTk === 1 ? 'Aufgabe' : 'Aufgaben'), hstat(doneN, 'erledigt')),
       el('div', { class: 'btns' },
-        el('button', { class: 'pill-btn', onclick: openAddMenu }, 'Eintragen'),
+        el('button', { class: 'pill-btn', onclick: openAddMenu }, icon('plus', 15), 'Eintragen'),
         el('a', { class: 'pill-btn out', href: '#kalender' }, 'Kalender'),
         el('a', { class: 'pill-btn out', href: '#aufgaben' }, 'To-Do')));
     const exSoon = ex && daysUntil(evStart(ex)) <= 7;
-    const examStat = el('a', { class: 'tile stat-tile', href: '#klausuren' },
-      el('div', { class: 'tile-head' }, el('span', {}, ex ? 'Nächste ' + (KINDS[ex.kind] || {}).label : 'Klausuren'), exSoon ? el('i', { class: 'stat-dot' }) : null),
+    const examStat = el('a', { class: 'tile stat-tile' + (ex ? ' hot' : ''), href: '#klausuren' },
+      el('div', { class: 'tile-head' }, el('span', { class: 'sq' }, icon('klausuren', 15)), el('span', {}, ex ? 'Nächste ' + (KINDS[ex.kind] || {}).label : 'Klausuren'), exSoon ? el('i', { class: 'stat-dot' }) : null),
       ex ? el('div', { class: 'big' }, daysUntil(evStart(ex)), el('small', {}, daysUntil(evStart(ex)) === 1 ? 'Tag' : 'Tage')) : el('div', { class: 'big' }, '–'),
       el('div', { class: 'sub' }, ex ? examName(ex) : 'Nichts geplant'));
     return el('div', {},
@@ -609,6 +624,17 @@
         window.OrganizerTravel ? window.OrganizerTravel.tile() : null),
       el('div', { class: 'bcol bcol3' },
         window.OrganizerAusfaelle ? window.OrganizerAusfaelle.tile() : null)));
+  }
+  function ringSvg(p) {
+    const r = 40, C = 2 * Math.PI * r, ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 100 100'); svg.setAttribute('class', 'hero-ring');
+    const c = (cls, dash) => { const x = document.createElementNS(ns, 'circle'); x.setAttribute('cx', 50); x.setAttribute('cy', 50); x.setAttribute('r', r); x.setAttribute('class', cls);
+      if (dash != null) { x.setAttribute('stroke-dasharray', dash + ' ' + C); x.setAttribute('transform', 'rotate(-90 50 50)'); } return x; };
+    svg.append(c('bg'), c('fg', C * Math.max(0, Math.min(100, p)) / 100));
+    const tx = document.createElementNS(ns, 'text'); tx.setAttribute('x', 50); tx.setAttribute('y', 50); tx.setAttribute('class', 'num'); tx.textContent = p + '%';
+    svg.append(tx);
+    return svg;
   }
   function isoWeek(ds) {
     const d = parse(ds); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + 3 - (d.getDay() + 6) % 7);
