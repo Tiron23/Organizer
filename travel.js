@@ -5,8 +5,9 @@
 (function () {
   const ROUTES = [
     { id: 'home_here', label: 'Nach Hause', near: ['riedberg', 'westend'] },
-    { id: 'here_west', label: 'Frankfurt West', near: ['rosbach'] },
-    { id: 'here_riedberg', label: 'Riedberg', near: [] }
+    { id: 'here_west', label: 'Bockenheim', near: ['rosbach'] }, // fährt bis Frankfurt West, Rest zu Fuß
+    { id: 'here_riedberg', label: 'Riedberg', near: [] },
+    { id: 'here_westend', label: 'Campus Westend', near: [] }
   ];
   // Orte für die Standorterkennung (Radius in Metern)
   const SPOTS = {

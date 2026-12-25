@@ -21,7 +21,7 @@ const PLACES: Record<string, Place> = {
   rosbach: { label: "Rosbach", stop: "Rosbach v.d.Höhe Bahnhof", trId: "de-DELFI_de:06440:11197", lat: 50.29834, lon: 8.70098 },
   west: { label: "Frankfurt West", stop: "Frankfurt (Main) West Bahnhof", trId: "de-DELFI_de:06412:1204", lat: 50.11930, lon: 8.63940 },
   riedberg: { label: "Campus Riedberg", trId: "de-DELFI_de:06412:60765", lat: 50.17550, lon: 8.62838 },
-  westend: { label: "Campus Westend", lat: 50.12575, lon: 8.66675 },
+  westend: { label: "Uni Campus Westend", stop: "Frankfurt (Main) Uni Campus Westend", trId: "de-DELFI_de:06412:1951:1:1", lat: 50.12418, lon: 8.66836 }, // Haltestelle am Campus (Bus 75/36)
   bockenheim: { label: "Bockenheimer Warte", trId: "de-DELFI_de:06412:1201", lat: 50.11995, lon: 8.65393 },
 };
 const ROUTES: Record<string, [string, string]> = {
