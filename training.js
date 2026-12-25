@@ -218,6 +218,7 @@
     }
     W.rows = W.rows.filter(r => r.id !== row.id).concat(res.data).sort((a, b) => new Date(b.started_at) - new Date(a.started_at));
     indexPics(); D = null; keep();
+    if (window.OrganizerGesundheit) window.OrganizerGesundheit.changed();
     app().toast('Training gespeichert ✓');
     go({ open: row.id });
   }
@@ -498,7 +499,9 @@
             if (!confirm('Training „' + w.name + '“ vom ' + day(w.started_at) + ' löschen?')) return;
             const { error } = await app().sb.from('workouts').delete().eq('id', w.id);
             if (error) return app().fail(error);
-            W.rows = W.rows.filter(r => r.id !== w.id); go({ open: null });
+            W.rows = W.rows.filter(r => r.id !== w.id);
+            if (window.OrganizerGesundheit) window.OrganizerGesundheit.changed();
+            go({ open: null });
           } }, 'Löschen'))));
   }
   function exerciseDetail(e) {

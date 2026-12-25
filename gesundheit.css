@@ -16,3 +16,14 @@
 .gs-extra, .gs-info { margin: 12px 0 0; font-size: 13px; line-height: 1.45; color: var(--mut); }
 .gs-foot { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 10px; font-size: 13px; }
 .gs-foot .link { padding: 0; border: 0; background: none; color: var(--acc); font: inherit; cursor: pointer; }
+.gs-extra { display: grid; gap: 3px; }
+.gs-stages { margin-top: 14px; }
+.gs-sbar { display: flex; gap: 2px; height: 10px; border-radius: 99px; overflow: hidden; }
+.gs-sbar i { flex: 1 1 0; min-width: 3px; }
+.gs-legend { display: flex; flex-wrap: wrap; gap: 3px 14px; margin-top: 7px; font-size: 12.5px; color: var(--mut); }
+.gs-legend i { display: inline-block; width: 8px; height: 8px; margin-right: 5px; border-radius: 50%; }
+.gs-legend b { font-weight: 600; color: var(--fg); }
+.s-deep { background: var(--acc); }
+.s-rem { background: color-mix(in srgb, var(--acc) 62%, transparent); }
+.s-light { background: color-mix(in srgb, var(--acc) 30%, transparent); }
+.s-awake { background: var(--faint); }

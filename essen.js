@@ -81,12 +81,14 @@
     const { data, error } = await (id ? q.update(row).eq('id', id) : q.insert(row)).select().single();
     if (error) throw error;
     F.rows = [data].concat(F.rows.filter(r => r.id !== data.id));
+    if (window.OrganizerGesundheit) window.OrganizerGesundheit.changed();
     redraw();
   }
   async function removeEntry(id) {
     const { error } = await app().sb.from('food_entries').delete().eq('id', id);
     if (error) throw error;
     F.rows = F.rows.filter(r => r.id !== id);
+    if (window.OrganizerGesundheit) window.OrganizerGesundheit.changed();
     redraw();
   }
   function editGoal() {
