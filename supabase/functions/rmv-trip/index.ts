@@ -89,6 +89,7 @@ function rmvLeg(l: any) {
     cat: String(prod.catOutS || prod.catCode || "").trim(),
     direction: l.direction || null,
     from: o.name, to: d.name,
+    fromId: o.id || null, toId: d.id || null, // volle HAFAS-ID (Widget: Link in RMVgo)
     dep: hafasTime(o.date, o.time), depRt: hafasTime(o.rtDate || o.date, o.rtTime),
     arr: hafasTime(d.date, d.time), arrRt: hafasTime(d.rtDate || d.date, d.rtTime),
     track: o.rtTrack || o.track || null,
@@ -166,6 +167,7 @@ function trLeg(l: any) {
     cat: ride ? TR_RIDE_NAMES[l.mode] || l.mode : "",
     direction: l.headsign || null,
     from: l.from?.name, to: l.to?.name,
+    fromId: null, toId: null,
     dep: local(l.scheduledStartTime || l.startTime), depRt: rt ? local(l.startTime) : null,
     arr: local(l.scheduledEndTime || l.endTime), arrRt: rt ? local(l.endTime) : null,
     track: l.from?.track || l.from?.scheduledTrack || null,
