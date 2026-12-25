@@ -1,12 +1,12 @@
 'use strict';
 /* Kachel „Unterwegs“ auf der Heute-Seite: schnellste Verbindungen ab jetzt mit Echtzeit.
    Daten kommen von der Supabase-Funktion "rmv-trip" (RMV-Schlüssel liegt dort als Secret).
-   Der Standort wird nur benutzt, um den passenden Knopf vorzuschlagen und „Von hier“ zu suchen. */
+   Start ist immer der aktuelle Standort, gewählt wird nur das Ziel. */
 (function () {
   const ROUTES = [
-    { id: 'west', label: 'Nach Frankfurt West', near: 'rosbach' },
-    { id: 'home_riedberg', label: 'Heim vom Riedberg', near: 'riedberg' },
-    { id: 'home_westend', label: 'Heim vom Westend', near: 'westend' }
+    { id: 'home_here', label: 'Nach Hause', near: ['riedberg', 'westend'] },
+    { id: 'here_west', label: 'Frankfurt West', near: ['rosbach'] },
+    { id: 'here_riedberg', label: 'Riedberg', near: [] }
   ];
   // Orte für die Standorterkennung (Radius in Metern)
   const SPOTS = {
@@ -16,17 +16,11 @@
   };
   const REFRESH_MS = 60000;
   const T = {
-    route: (() => { try { return localStorage.getItem('travelRoute') || ''; } catch (e) { return ''; } })(),
+    route: (() => { try { const r = localStorage.getItem('travelRoute') || ''; return ROUTES.some(x => x.id === r) ? r : ''; } catch (e) { return ''; } })(),
     result: null, error: null, loading: false, at: 0,
-    pos: null, near: null, geoAsked: false, node: null, timer: null, hereOpen: false
+    pos: null, near: null, geoAsked: false, node: null, timer: null
   };
-  const HERE = [
-    { id: 'home_here', label: 'Nach Hause' },
-    { id: 'here_west', label: 'Frankfurt West' },
-    { id: 'here_riedberg', label: 'Riedberg' },
-    { id: 'here_westend', label: 'Westend' }
-  ];
-  const isHere = r => r === 'home_here' || /^here_/.test(r);
+  const suggested = () => ROUTES.find(r => r.near.includes(T.near));
 
   const pad = n => String(n).padStart(2, '0');
   const hm = s => { const d = new Date(s); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
@@ -49,13 +43,14 @@
   /* ---------- Standort ---------- */
   // target: Strecke ab Standort (z. B. 'home_here'); ohne target nur Vorschlag des passenden Knopfs
   function locate(target) {
-    if (!navigator.geolocation || (T.geoAsked && !target)) return;
+    if (!navigator.geolocation) { if (target) { T.route = target; T.error = 'Dieses Gerät gibt keinen Standort heraus.'; redraw(); } return; }
+    if (T.geoAsked && !target) return;
     T.geoAsked = true;
     if (target) { T.route = target; T.loading = true; T.error = null; T.result = null; redraw(); }
     navigator.geolocation.getCurrentPosition(p => {
       T.pos = { lat: p.coords.latitude, lon: p.coords.longitude };
       T.near = Object.keys(SPOTS).find(k => dist(T.pos, SPOTS[k]) <= SPOTS[k].r) || null;
-      const sug = ROUTES.find(r => r.near === T.near);
+      const sug = suggested();
       if (target) { search(target); return; }
       if (sug && !T.route) search(sug.id); else redraw();
     }, () => { if (target) { T.loading = false; T.error = 'Standort nicht verfügbar. Bitte Standortzugriff erlauben.'; redraw(); } },
@@ -74,10 +69,10 @@
     if (!A) return;
     T.route = route; T.loading = true; T.error = null;
     if (route !== T.result?.route) T.result = null;
-    try { if (!isHere(route)) localStorage.setItem('travelRoute', route); } catch (e) { /* egal */ }
+    try { localStorage.setItem('travelRoute', route); } catch (e) { /* egal */ }
     redraw();
     const body = { route };
-    if (isHere(route) && T.pos) { body.lat = T.pos.lat; body.lon = T.pos.lon; }
+    if (T.pos) { body.lat = T.pos.lat; body.lon = T.pos.lon; }
     try {
       const { data, error } = await A.sb.functions.invoke('rmv-trip', { body });
       if (error) {
@@ -106,7 +101,7 @@
     if (!document.hidden && T.route && T.node && document.body.contains(T.node) && Date.now() - T.at > 30000) refresh();
   });
   // Ab Standort: Standort neu holen, sonst einfach neu suchen
-  function refresh() { if (isHere(T.route)) { T.geoAsked = false; locate(T.route); } else search(T.route); }
+  function refresh() { T.geoAsked = false; locate(T.route); }
 
   /* ---------- Darstellung ---------- */
   function timeEl(el, plan, rt, cancelled) {
@@ -138,17 +133,11 @@
   }
   function build() {
     const A = window.OrganizerApp, el = A.el;
-    const sug = ROUTES.find(r => r.near === T.near);
-    const btns = ROUTES.map(r => el('button', {
+    const sug = suggested();
+    const btns = [el('span', { class: 'tv-lbl' }, 'Von hier nach'), ROUTES.map(r => el('button', {
       class: 'tv-btn' + (T.route === r.id ? ' on' : '') + (sug && sug.id === r.id ? ' sug' : ''),
-      onclick: () => search(r.id)
-    }, r.label));
-    btns.push(el('button', {
-      class: 'tv-btn' + (isHere(T.route) || T.hereOpen ? ' on' : ''), title: 'Ab deinem Standort', 'aria-expanded': String(T.hereOpen),
-      onclick: () => { T.hereOpen = !T.hereOpen; redraw(); }
-    }, 'Von hier …'));
-    const here = T.hereOpen ? el('div', { class: 'tv-btns tv-here' }, el('span', {}, 'Von hier nach:'),
-      HERE.map(h => el('button', { class: 'tv-btn' + (T.route === h.id ? ' on' : ''), onclick: () => { T.geoAsked = false; locate(h.id); } }, h.label))) : null;
+      onclick: () => { T.geoAsked = false; locate(r.id); }
+    }, r.label))];
     let body;
     if (T.error) body = el('p', { class: 'hint tv-err' }, T.error);
     else if (T.loading && !T.result) body = el('p', { class: 'hint' }, 'Suche Verbindungen …');
@@ -166,11 +155,11 @@
             el('a', { href: 'https://transitous.org/sources/', target: '_blank', rel: 'noopener' }, 'Transitous'),
             ' (übergangsweise, bis der RMV-Schlüssel da ist)') : null]
         : el('p', { class: 'hint' }, 'Keine Verbindung gefunden.');
-    } else body = el('p', { class: 'hint' }, sug ? 'Du bist in der Nähe. Tippe auf „' + sug.label + '“.' : 'Wähle, wohin du willst.');
+    } else body = el('p', { class: 'hint' }, sug ? 'Vorschlag: „' + sug.label + '“.' : 'Wähle, wohin du willst. Start ist dein aktueller Standort.');
     const refreshBtn = T.route ? el('button', { class: 'tile-add', title: 'Aktualisieren', 'aria-label': 'Aktualisieren', onclick: refresh }, '↻') : null;
     return el('section', { class: 'tile wide tv' },
       el('div', { class: 'tile-head' }, trainIcon(), el('span', {}, 'Unterwegs'), refreshBtn),
-      el('div', { class: 'tv-btns' }, btns), here, body);
+      el('div', { class: 'tv-btns tv-here' }, btns), body);
   }
   function redraw() {
     if (!T.node || !document.body.contains(T.node)) return;
