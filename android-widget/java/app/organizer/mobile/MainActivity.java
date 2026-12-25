@@ -5,12 +5,13 @@ import android.webkit.WebView;
 import androidx.activity.OnBackPressedCallback;
 import com.getcapacitor.BridgeActivity;
 
-// Ersetzt die von Capacitor erzeugte MainActivity, damit das Widget-Plugin registriert wird
+// Ersetzt die von Capacitor erzeugte MainActivity, damit die Plugins für Widget und Gesundheitsdaten registriert werden
 // und die Zurück-Taste zur vorigen Seite führt, statt die App zu schließen.
 public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(WidgetBridgePlugin.class);
+        registerPlugin(HealthPlugin.class);
         super.onCreate(savedInstanceState);
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override

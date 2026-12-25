@@ -66,6 +66,11 @@ jobs:
           # Zweites Widget (nächste Verbindung ab Standort) mit dem Fenster, das beim Antippen den Standort holt
           sed -i '/<\/application>/e cat android-widget/manifest-rmv.xml' android/app/src/main/AndroidManifest.xml
           grep -q RmvLocateActivity android/app/src/main/AndroidManifest.xml
+          # Gesundheitsdaten aus Health Connect (Kachel „Gesundheit“): Leserechte und der Hinweis, den Android für die Freigabe verlangt
+          sed -i -e '/<\/application>/e cat android-widget/manifest-health.xml' android/app/src/main/AndroidManifest.xml
+          sed -i -e '/<\/manifest>/e cat android-widget/manifest-health-permissions.xml' android/app/src/main/AndroidManifest.xml
+          grep -q HealthPermissionUsage android/app/src/main/AndroidManifest.xml
+          grep -q health.READ_STEPS android/app/src/main/AndroidManifest.xml
           npx --yes @capacitor/assets@3 generate --android --iconBackgroundColor "#2b2b2e" --iconBackgroundColorDark "#2b2b2e"
           npx cap sync android
 
