@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Linien-Schild in einer Zeile, ab dem zweiten mit „›“ davor. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:gravity="center_vertical">
+    <TextView android:id="@+id/rmv_sep" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="›" android:textColor="@color/rmv_mut" android:textSize="13sp" android:maxLines="1" android:paddingStart="4dp" android:paddingEnd="4dp" android:includeFontPadding="false" />
+    <TextView android:id="@+id/rmv_line" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/rmv_on_fg" android:textSize="11sp" android:textStyle="bold" android:maxLines="1" android:background="@drawable/rmv_line_r" android:paddingStart="6dp" android:paddingEnd="6dp" android:paddingTop="1dp" android:paddingBottom="1dp" />
+</LinearLayout>

@@ -9,6 +9,6 @@
     android:resizeMode="horizontal|vertical"
     android:updatePeriodMillis="1800000"
     android:initialLayout="@layout/widget_rmv"
-    android:previewLayout="@layout/widget_rmv"
+    android:previewImage="@drawable/rmv_preview"
     android:description="@string/rmv_widget_desc"
     android:widgetCategory="home_screen" />

@@ -11,6 +11,8 @@ import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.text.SpannableString;
+import android.text.style.StrikethroughSpan;
 import android.view.View;
 import android.widget.RemoteViews;
 
@@ -32,6 +34,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 // Startbildschirm-Widget „Nächste Verbindung“: von hier zu einem festen Ziel, mit Echtzeit.
+// Abfahrtstafel mit den nächsten drei Verbindungen, Ausfälle durchgestrichen (Tims Wahl, 25.12.2026).
 // Ein Tipp auf ein Ziel öffnet RmvLocateActivity (holt den Standort) und danach ACTION_FETCH (holt die Verbindungen).
 // Abgefragt wird die Supabase-Funktion rmv-widget mit einem eigenen Zugang, der nur Verbindungen abrufen darf.
 // Den Zugang legt die App über WidgetBridgePlugin.setTravel ab. Der RMV-Schlüssel ist nie auf dem Handy.
@@ -46,15 +49,12 @@ public class RmvWidget extends AppWidgetProvider {
     static final String[] DEST = { "home_here", "here_west", "here_riedberg", "here_westend" };
     private static final String[] DEST_NAME = { "Zuhause", "Bockenheim", "Riedberg", "Westend" };
     private static final int[] BTN = { R.id.rmv_btn1, R.id.rmv_btn2, R.id.rmv_btn3, R.id.rmv_btn4 };
-    private static final int[] LEG = { R.id.rmv_leg1, R.id.rmv_leg2, R.id.rmv_leg3 };
-    private static final int[] LINE = { R.id.rmv_line1, R.id.rmv_line2, R.id.rmv_line3 };
-    private static final int[] TIME = { R.id.rmv_time1, R.id.rmv_time2, R.id.rmv_time3 };
-    private static final int[] DELAY = { R.id.rmv_delay1, R.id.rmv_delay2, R.id.rmv_delay3 };
 
     private static final TimeZone BERLIN = TimeZone.getTimeZone("Europe/Berlin");
     private static final long MIN = 60_000L;
     // Von selbst nur nachladen, solange der letzte Tipp nicht zu lange her ist, sonst stimmt der Standort nicht mehr.
     private static final long AUTO_FETCH_MAX = 3 * 60 * MIN;
+    private static final int ROWS = 3;
     private static final long POS_FRESH = 10 * MIN;
     private static final ExecutorService POOL = Executors.newSingleThreadExecutor();
 
@@ -206,6 +206,7 @@ public class RmvWidget extends AppWidgetProvider {
                 if (r.line.isEmpty()) r.line = l.optString("cat", "?");
                 r.dep = dep; r.depRt = depRt; r.cancelled = l.optBoolean("cancelled");
                 if (x.rides.isEmpty()) x.dep = depRt > 0 ? depRt : dep;
+                x.cancelled |= r.cancelled;
                 x.rides.add(r);
             }
             if (x.dep == 0) x.dep = x.leave;
@@ -244,20 +245,21 @@ public class RmvWidget extends AppWidgetProvider {
         }
         v.setOnClickPendingIntent(R.id.rmv_refresh, locate(ctx, dest == null ? DEST[0] : dest));
 
-        for (int id : LEG) v.setViewVisibility(id, View.GONE);
-        v.setViewVisibility(R.id.rmv_walk, View.GONE);
-        v.setViewVisibility(R.id.rmv_more, View.GONE);
-        v.setTextViewText(R.id.rmv_warn, "");
-        v.setTextViewText(R.id.rmv_next, "");
+        v.removeAllViews(R.id.rmv_rows);
+        v.setViewVisibility(R.id.rmv_foot, View.GONE);
 
         String status = p.getString("status", null), error = p.getString("error", null);
         long fetched = p.getLong("fetchedAt", 0);
+        // Kopf, Knöpfe und Ränder brauchen rund 84 dp, eine Zeile mindestens 23 dp, die Fußzeile 17 dp.
         int h = options == null ? 0 : options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0);
-        boolean small = h > 0 && h < 145;
+        int w = options == null ? 0 : options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0);
+        int room = (h > 0 ? h : 170) - 84;
+        int rows = Math.max(1, Math.min(ROWS, room / 23));
+        boolean foot = room - rows * 23 >= 17;
         // Bis der RMV-Schlüssel da ist, kommen die Daten von Transitous, das genannt werden muss.
         boolean transitous = p.getString("result", "").contains("\"source\":\"transitous\"");
         boolean hasResult = dest != null && dest.equals(p.getString("resultDest", null));
-        v.setTextViewText(R.id.rmv_stand, status != null ? status : !hasResult ? "" : small && transitous ? hm(fetched) + " · Transitous" : "Stand " + hm(fetched));
+        v.setTextViewText(R.id.rmv_stand, status != null ? status : !hasResult ? "" : !foot && transitous ? hm(fetched) + " · Transitous" : "Stand " + hm(fetched));
         if (dest == null) {
             v.setTextViewText(R.id.rmv_title, "Nächste Verbindung");
             message(v, p.contains("token") ? "Wohin? Tippe unten auf dein Ziel." : "Öffne einmal die Organizer-App.");
@@ -274,55 +276,76 @@ public class RmvWidget extends AppWidgetProvider {
             message(v, error != null ? error : status != null ? "Suche Verbindungen …" : "Zum Aktualisieren auf ↻ tippen.");
             return v;
         }
-        // Groß steht die nächste Verbindung, die auch fährt. Fällt eine frühere aus, steht das daneben.
-        int m = 0;
-        while (m < list.size() && list.get(m).cancelled) m++;
-        boolean allCancelled = m == list.size();
-        if (allCancelled) m = 0;
-        Trip t = list.get(m);
         v.setViewVisibility(R.id.rmv_message, View.GONE);
-        v.setViewVisibility(R.id.rmv_main_row, View.VISIBLE);
-        v.setViewVisibility(R.id.rmv_legs, View.VISIBLE);
-        v.setTextViewText(R.id.rmv_main, hm(t.dep) + " → " + hm(t.arr));
-        v.setTextViewText(R.id.rmv_warn, allCancelled ? "Fällt aus" : !t.reachable ? "Anschluss wackelt" : m > 0 ? hm(list.get(0).dep) + " fällt aus" : "");
+        v.setViewVisibility(R.id.rmv_rows, View.VISIBLE);
+        Trip main = null; // nächste Verbindung, die auch fährt
+        for (Trip t : list) if (!t.cancelled) { main = t; break; }
+
+        // Fußzeile: Fehler vor wackeligem Anschluss vor Fußweg. Für die ersten beiden darf eine Zeile weichen.
+        String note = error != null ? error : main == null ? "" : !main.reachable ? hm(planned(main)) + ": Anschluss wackelt" : main.walkMin > 0 ? main.walkMin + " Min zu Fuß zur Haltestelle" : "";
+        boolean urgent = error != null || (main != null && !main.reachable);
+        if (urgent && !foot && rows > 1) { rows--; foot = true; }
+        if (error != null && !foot) v.setTextViewText(R.id.rmv_title, error);
+        if (foot && (transitous || !note.isEmpty())) {
+            v.setViewVisibility(R.id.rmv_foot, View.VISIBLE);
+            v.setTextViewText(R.id.rmv_note, note);
+            color(ctx, v, R.id.rmv_note, urgent ? R.color.rmv_late : R.color.rmv_mut);
+            v.setTextViewText(R.id.rmv_source, transitous ? "Daten: Transitous" : "");
+        }
+
+        List<Trip> show = new ArrayList<>(list.subList(0, Math.min(rows, list.size())));
+        // Fallen alle gezeigten aus, steht in der letzten Zeile die nächste, die fährt.
+        if (main != null && !show.contains(main)) show.set(show.size() - 1, main);
+        for (int i = 0; i < rows; i++) {
+            RemoteViews r = new RemoteViews(ctx.getPackageName(), R.layout.widget_rmv_row);
+            // Leere Zeilen halten den Platz frei, damit die anderen oben bleiben.
+            if (i < show.size()) row(ctx, r, show.get(i), i, w > 0 && w < 300 ? 2 : 3);
+            else r.setViewVisibility(R.id.rmv_row, View.INVISIBLE);
+            v.addView(R.id.rmv_rows, r);
+        }
+        return v;
+    }
+
+    private static long planned(Trip t) { return t.rides.isEmpty() ? t.dep : t.rides.get(0).dep; }
+
+    private static void row(Context ctx, RemoteViews r, Trip t, int index, int maxLines) {
+        if (index > 0) r.setInt(R.id.rmv_row, "setBackgroundResource", R.drawable.rmv_row_line);
+        SpannableString dep = new SpannableString(hm(planned(t)));
+        if (t.cancelled) dep.setSpan(new StrikethroughSpan(), 0, dep.length(), 0);
+        r.setTextViewText(R.id.rmv_dep, dep);
+        color(ctx, r, R.id.rmv_dep, t.cancelled ? R.color.rmv_late : R.color.rmv_fg);
+
+        Ride first = t.rides.isEmpty() ? null : t.rides.get(0);
+        boolean live = first != null && first.depRt > 0 && !t.cancelled;
+        long d = live ? Math.round((first.depRt - first.dep) / (double) MIN) : 0;
+        r.setTextViewText(R.id.rmv_delay, !live ? "" : d > 0 ? "+" + d : d < 0 ? "" + d : "±0");
+        color(ctx, r, R.id.rmv_delay, d > 0 ? R.color.rmv_late : R.color.rmv_ok);
+
+        r.setTextViewText(R.id.rmv_arr, t.cancelled ? "Fällt aus" : "an " + hm(t.arr));
+        color(ctx, r, R.id.rmv_arr, t.cancelled || !t.reachable ? R.color.rmv_late : R.color.rmv_mut);
 
         int n = t.rides.size();
-        if (t.walkMin > 0 && n < 3) {
-            v.setViewVisibility(R.id.rmv_walk, View.VISIBLE);
-            v.setTextViewText(R.id.rmv_walk, t.walkMin + " Min zu Fuß");
+        for (int i = 0; i < Math.min(n, maxLines); i++) {
+            String line = t.rides.get(i).line;
+            line(ctx, r, i, i == maxLines - 1 && n > maxLines ? line + " …" : line, t.cancelled ? R.drawable.rmv_line_off
+                    : line.startsWith("S") ? R.drawable.rmv_line_s : line.startsWith("U") ? R.drawable.rmv_line_u : R.drawable.rmv_line_r, t.cancelled);
         }
-        for (int i = 0; i < Math.min(n, LEG.length); i++) {
-            Ride r = t.rides.get(i);
-            v.setViewVisibility(LEG[i], View.VISIBLE);
-            v.setTextViewText(LINE[i], r.line);
-            v.setInt(LINE[i], "setBackgroundResource", r.line.startsWith("S") ? R.drawable.rmv_line_s : r.line.startsWith("U") ? R.drawable.rmv_line_u : R.drawable.rmv_line_r);
-            v.setTextViewText(TIME[i], hm(r.dep));
-            long d = r.depRt > 0 ? Math.round((r.depRt - r.dep) / (double) MIN) : 0;
-            v.setTextViewText(DELAY[i], r.cancelled ? "✕" : r.depRt == 0 ? "" : d > 0 ? "+" + d : "±0");
-            color(ctx, v, DELAY[i], r.cancelled || d > 0 ? R.color.rmv_late : R.color.rmv_ok);
-        }
-        if (n > LEG.length) v.setViewVisibility(R.id.rmv_more, View.VISIBLE);
+        if (n == 0) line(ctx, r, 0, "zu Fuß", R.drawable.rmv_line_off, true);
+    }
 
-        StringBuilder next = new StringBuilder();
-        for (int i = m + 1, k = 0; i < list.size() && k < 2; i++) {
-            if (list.get(i).cancelled) continue;
-            next.append(k++ == 0 ? "Danach " : "  ·  ").append(hm(list.get(i).dep)).append(" → ").append(hm(list.get(i).arr));
-        }
-        v.setTextViewText(R.id.rmv_next, error != null ? error : next.toString());
-        color(ctx, v, R.id.rmv_next, error != null ? R.color.rmv_late : R.color.rmv_mut);
-        v.setTextViewText(R.id.rmv_source, transitous ? "Daten: Transitous" : "");
-        // Ist das Widget sehr niedrig, bleiben nur Zeiten und Knöpfe.
-        v.setViewVisibility(R.id.rmv_next_row, small ? View.GONE : View.VISIBLE);
-        if (small) v.setViewVisibility(R.id.rmv_legs, View.GONE);
-        return v;
+    private static void line(Context ctx, RemoteViews row, int index, String text, int background, boolean muted) {
+        RemoteViews l = new RemoteViews(ctx.getPackageName(), R.layout.widget_rmv_line);
+        l.setViewVisibility(R.id.rmv_sep, index > 0 ? View.VISIBLE : View.GONE);
+        l.setTextViewText(R.id.rmv_line, text);
+        l.setInt(R.id.rmv_line, "setBackgroundResource", background);
+        color(ctx, l, R.id.rmv_line, muted ? R.color.rmv_mut : R.color.rmv_on_fg);
+        row.addView(R.id.rmv_lines, l);
     }
 
     private static void message(RemoteViews v, String text) {
         v.setViewVisibility(R.id.rmv_message, View.VISIBLE);
         v.setTextViewText(R.id.rmv_message, text);
-        v.setViewVisibility(R.id.rmv_main_row, View.GONE);
-        v.setViewVisibility(R.id.rmv_legs, View.GONE);
-        v.setViewVisibility(R.id.rmv_next_row, View.GONE);
+        v.setViewVisibility(R.id.rmv_rows, View.INVISIBLE); // hält die Knöpfe unten
     }
 
     // Ab Android 12 wechselt die Farbe mit Hell/Dunkel von selbst, davor beim nächsten Aktualisieren.

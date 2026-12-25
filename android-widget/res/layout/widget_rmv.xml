@@ -10,47 +10,23 @@
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
         <TextView android:id="@+id/rmv_title" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Von hier → Bockenheim" android:textColor="@color/rmv_fg" android:textSize="13sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end" />
         <TextView android:id="@+id/rmv_stand" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="" android:textColor="@color/rmv_mut" android:textSize="12sp" android:maxLines="1" android:paddingStart="6dp" />
-        <TextView android:id="@+id/rmv_refresh" android:layout_width="36dp" android:layout_height="32dp" android:gravity="center" android:text="↻" android:contentDescription="@string/rmv_refresh" android:textColor="@color/rmv_acc" android:textSize="20sp" />
+        <TextView android:id="@+id/rmv_refresh" android:layout_width="36dp" android:layout_height="30dp" android:gravity="center" android:text="↻" android:contentDescription="@string/rmv_refresh" android:textColor="@color/rmv_acc" android:textSize="20sp" />
     </LinearLayout>
 
     <TextView android:id="@+id/rmv_message" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingTop="6dp" android:textColor="@color/rmv_mut" android:textSize="14sp" android:maxLines="2" android:ellipsize="end" android:visibility="gone" />
 
-    <LinearLayout android:id="@+id/rmv_main_row" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
-        <TextView android:id="@+id/rmv_main" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="15:08 → 15:52" android:textColor="@color/rmv_fg" android:textSize="21sp" android:maxLines="1" android:textStyle="bold" android:includeFontPadding="false" />
-        <TextView android:id="@+id/rmv_warn" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="end" android:paddingStart="8dp" android:textColor="@color/rmv_late" android:textSize="12sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end" />
-    </LinearLayout>
+    <!-- Die Zeilen kommen zur Laufzeit aus widget_rmv_row.xml und teilen sich den Platz. -->
+    <LinearLayout android:id="@+id/rmv_rows" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical" />
 
-    <LinearLayout android:id="@+id/rmv_legs" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:paddingTop="5dp">
-        <TextView android:id="@+id/rmv_walk" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="" android:textColor="@color/rmv_mut" android:textSize="12sp" android:maxLines="1" android:paddingEnd="8dp" android:visibility="gone" />
-        <LinearLayout android:id="@+id/rmv_leg1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:paddingEnd="8dp">
-            <TextView android:id="@+id/rmv_line1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="RB16" android:textColor="@color/rmv_on_fg" android:textSize="11sp" android:maxLines="1" android:textStyle="bold" android:background="@drawable/rmv_line_r" android:paddingStart="5dp" android:paddingEnd="5dp" android:paddingTop="1dp" android:paddingBottom="1dp" />
-            <TextView android:id="@+id/rmv_time1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="15:05" android:textColor="@color/rmv_fg" android:textSize="13sp" android:maxLines="1" android:paddingStart="4dp" />
-            <TextView android:id="@+id/rmv_delay1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="+3" android:textColor="@color/rmv_late" android:textSize="12sp" android:maxLines="1" android:textStyle="bold" android:paddingStart="3dp" />
-        </LinearLayout>
-        <LinearLayout android:id="@+id/rmv_leg2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:paddingEnd="8dp">
-            <TextView android:id="@+id/rmv_line2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="S5" android:textColor="@color/rmv_on_fg" android:textSize="11sp" android:maxLines="1" android:textStyle="bold" android:background="@drawable/rmv_line_s" android:paddingStart="5dp" android:paddingEnd="5dp" android:paddingTop="1dp" android:paddingBottom="1dp" />
-            <TextView android:id="@+id/rmv_time2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="15:27" android:textColor="@color/rmv_fg" android:textSize="13sp" android:maxLines="1" android:paddingStart="4dp" />
-            <TextView android:id="@+id/rmv_delay2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="±0" android:textColor="@color/rmv_ok" android:textSize="12sp" android:maxLines="1" android:textStyle="bold" android:paddingStart="3dp" />
-        </LinearLayout>
-        <LinearLayout android:id="@+id/rmv_leg3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:paddingEnd="8dp" android:visibility="gone">
-            <TextView android:id="@+id/rmv_line3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="U8" android:textColor="@color/rmv_on_fg" android:textSize="11sp" android:maxLines="1" android:textStyle="bold" android:background="@drawable/rmv_line_u" android:paddingStart="5dp" android:paddingEnd="5dp" android:paddingTop="1dp" android:paddingBottom="1dp" />
-            <TextView android:id="@+id/rmv_time3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="15:47" android:textColor="@color/rmv_fg" android:textSize="13sp" android:maxLines="1" android:paddingStart="4dp" />
-            <TextView android:id="@+id/rmv_delay3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="±0" android:textColor="@color/rmv_ok" android:textSize="12sp" android:maxLines="1" android:textStyle="bold" android:paddingStart="3dp" />
-        </LinearLayout>
-        <TextView android:id="@+id/rmv_more" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="…" android:textColor="@color/rmv_mut" android:textSize="13sp" android:maxLines="1" android:visibility="gone" />
-    </LinearLayout>
-
-    <LinearLayout android:id="@+id/rmv_next_row" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:paddingTop="4dp">
-        <TextView android:id="@+id/rmv_next" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Danach 15:38 → 16:22" android:textColor="@color/rmv_mut" android:textSize="12sp" android:maxLines="1" android:ellipsize="end" />
+    <LinearLayout android:id="@+id/rmv_foot" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:visibility="gone">
+        <TextView android:id="@+id/rmv_note" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:textColor="@color/rmv_mut" android:textSize="12sp" android:maxLines="1" android:ellipsize="end" />
         <TextView android:id="@+id/rmv_source" android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingStart="6dp" android:textColor="@color/rmv_mut" android:textSize="10sp" android:maxLines="1" />
     </LinearLayout>
 
-    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
-
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:baselineAligned="false">
-        <TextView android:id="@+id/rmv_btn1" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1" android:gravity="center" android:background="@drawable/rmv_btn" android:text="Zuhause" android:textColor="@color/rmv_fg" android:textSize="12sp" android:maxLines="1" />
-        <TextView android:id="@+id/rmv_btn2" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1.3" android:layout_marginStart="6dp" android:gravity="center" android:background="@drawable/rmv_btn" android:text="Bockenheim" android:textColor="@color/rmv_fg" android:textSize="12sp" android:maxLines="1" />
-        <TextView android:id="@+id/rmv_btn3" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1" android:layout_marginStart="6dp" android:gravity="center" android:background="@drawable/rmv_btn" android:text="Riedberg" android:textColor="@color/rmv_fg" android:textSize="12sp" android:maxLines="1" />
-        <TextView android:id="@+id/rmv_btn4" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1" android:layout_marginStart="6dp" android:gravity="center" android:background="@drawable/rmv_btn" android:text="Westend" android:textColor="@color/rmv_fg" android:textSize="12sp" android:maxLines="1" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:baselineAligned="false" android:paddingTop="4dp">
+        <TextView android:id="@+id/rmv_btn1" android:layout_width="0dp" android:layout_height="32dp" android:layout_weight="1" android:gravity="center" android:background="@drawable/rmv_btn" android:text="Zuhause" android:textColor="@color/rmv_fg" android:textSize="12sp" android:maxLines="1" />
+        <TextView android:id="@+id/rmv_btn2" android:layout_width="0dp" android:layout_height="32dp" android:layout_weight="1.3" android:layout_marginStart="6dp" android:gravity="center" android:background="@drawable/rmv_btn" android:text="Bockenheim" android:textColor="@color/rmv_fg" android:textSize="12sp" android:maxLines="1" />
+        <TextView android:id="@+id/rmv_btn3" android:layout_width="0dp" android:layout_height="32dp" android:layout_weight="1" android:layout_marginStart="6dp" android:gravity="center" android:background="@drawable/rmv_btn" android:text="Riedberg" android:textColor="@color/rmv_fg" android:textSize="12sp" android:maxLines="1" />
+        <TextView android:id="@+id/rmv_btn4" android:layout_width="0dp" android:layout_height="32dp" android:layout_weight="1" android:layout_marginStart="6dp" android:gravity="center" android:background="@drawable/rmv_btn" android:text="Westend" android:textColor="@color/rmv_fg" android:textSize="12sp" android:maxLines="1" />
     </LinearLayout>
 </LinearLayout>
