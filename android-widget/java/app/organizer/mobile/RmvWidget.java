@@ -42,8 +42,9 @@ public class RmvWidget extends AppWidgetProvider {
     static final String EXTRA_DEST = "dest";
 
     // Reihenfolge wie die Knöpfe. IDs sind die Strecken der Funktion rmv-trip.
+    // „Bockenheim“ führt zum Bahnhof Frankfurt West, von dort läuft Tim.
     static final String[] DEST = { "home_here", "here_west", "here_riedberg", "here_westend" };
-    private static final String[] DEST_NAME = { "Zuhause", "Frankfurt West", "Riedberg", "Westend" };
+    private static final String[] DEST_NAME = { "Zuhause", "Bockenheim", "Riedberg", "Westend" };
     private static final int[] BTN = { R.id.rmv_btn1, R.id.rmv_btn2, R.id.rmv_btn3, R.id.rmv_btn4 };
     private static final int[] LEG = { R.id.rmv_leg1, R.id.rmv_leg2, R.id.rmv_leg3 };
     private static final int[] LINE = { R.id.rmv_line1, R.id.rmv_line2, R.id.rmv_line3 };

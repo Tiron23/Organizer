@@ -8,7 +8,7 @@
     android:paddingStart="14dp" android:paddingEnd="14dp" android:paddingTop="6dp" android:paddingBottom="12dp">
 
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
-        <TextView android:id="@+id/rmv_title" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Von hier → Frankfurt West" android:textColor="@color/rmv_fg" android:textSize="13sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end" />
+        <TextView android:id="@+id/rmv_title" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Von hier → Bockenheim" android:textColor="@color/rmv_fg" android:textSize="13sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end" />
         <TextView android:id="@+id/rmv_stand" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="" android:textColor="@color/rmv_mut" android:textSize="12sp" android:maxLines="1" android:paddingStart="6dp" />
         <TextView android:id="@+id/rmv_refresh" android:layout_width="36dp" android:layout_height="32dp" android:gravity="center" android:text="↻" android:contentDescription="@string/rmv_refresh" android:textColor="@color/rmv_acc" android:textSize="20sp" />
     </LinearLayout>
@@ -47,9 +47,9 @@
 
     <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
 
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:baselineAligned="false">
         <TextView android:id="@+id/rmv_btn1" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1" android:gravity="center" android:background="@drawable/rmv_btn" android:text="Zuhause" android:textColor="@color/rmv_fg" android:textSize="12sp" android:maxLines="1" />
-        <TextView android:id="@+id/rmv_btn2" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1" android:layout_marginStart="6dp" android:gravity="center" android:background="@drawable/rmv_btn" android:text="Ffm West" android:textColor="@color/rmv_fg" android:textSize="12sp" android:maxLines="1" />
+        <TextView android:id="@+id/rmv_btn2" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1.3" android:layout_marginStart="6dp" android:gravity="center" android:background="@drawable/rmv_btn" android:text="Bockenheim" android:textColor="@color/rmv_fg" android:textSize="12sp" android:maxLines="1" />
         <TextView android:id="@+id/rmv_btn3" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1" android:layout_marginStart="6dp" android:gravity="center" android:background="@drawable/rmv_btn" android:text="Riedberg" android:textColor="@color/rmv_fg" android:textSize="12sp" android:maxLines="1" />
         <TextView android:id="@+id/rmv_btn4" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1" android:layout_marginStart="6dp" android:gravity="center" android:background="@drawable/rmv_btn" android:text="Westend" android:textColor="@color/rmv_fg" android:textSize="12sp" android:maxLines="1" />
     </LinearLayout>
